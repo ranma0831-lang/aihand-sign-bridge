@@ -1,7 +1,8 @@
 // 각도표 (이정민 님 각도표_양식.xlsx 기준, 이기태 님이 실제 손으로 채움)
 // 데이터는 scripts/import-angles.mjs 가 xlsx에서 만든 angleTable.data.js 에 있다:
 //   npm run angles -- 각도표.xlsx   → 커밋·배포하면 팀 전체에 반영
-// 서보 기준(11/25 이기태 확인본 '손별 기준값'): 엄지 폄 90 / 굽힘 0, 나머지 손가락 폄 140 / 굽힘 0, 손목 90 고정
+// 서보 기준(11/25 이기태 확인본 '손별 기준값'): 엄지 폄 90 / 굽힘 0, 나머지 손가락 폄 140 / 굽힘 0, 손목 90
+// 11/29 이기태 각도표: 1·2번 손 통합(2번 예비) → ㅓ ㅕ ㅔ ㅖ는 1번 손이 손목 0(임시)으로 화면 안내 없이 손으로
 import DATA from './angleTable.data.js';
 
 export const TABLE = DATA.table;       // { 글자: { kind, dir, face, hands: [1,2]|[4]|[], hint, angles: [6], status, checker, note } }
@@ -50,7 +51,7 @@ export const REST = [90, 140, 140, 140, 140, 90]; // 쉼: 모두 폄 (손가락 
 export const DIRS = ['위', '옆', '아래'];
 export const FACES = ['손바닥', '손등'];
 
-// "1,2" → [1,2], 4 → [4], "없음(화면 안내)"/빈칸 → [] (화면 안내)
+// "1,3" → [1,3], 4 → [4], "없음(화면 안내)"/빈칸 → [] (화면 안내)
 export function parseHands(v) {
   return String(v ?? '').split(/[,\s/]+/).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 5);
 }

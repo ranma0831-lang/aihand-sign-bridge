@@ -1,6 +1,6 @@
-// 시스템 전체 상태: 손 5대, 지금 작업, 기록, 설정, 알림. 화면들은 useSystem()으로 읽는다.
+// 시스템 전체 상태: 손 4대, 지금 작업, 기록, 설정, 알림. 화면들은 useSystem()으로 읽는다.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createBus, HAND_COUNT } from './bus.js';
+import { createBus, HANDS } from './bus.js';
 import { toJamo } from './hangul.js';
 import { HAND_LAYOUT, REST, SHEET_URL, TABLE, TABLE_INFO, assignHands, fetchSheetTable, praiseAngles } from './angleTable.js';
 import * as hw from './hw.js';
@@ -57,7 +57,7 @@ export function SystemProvider({ children }) {
   const [log, setLog] = useState(() => load('sb-log', []));
   const [board, setBoard] = useState(() => load('sb-board', [])); // 도전 모드 순위표
   const [hands, setHands] = useState(() =>
-    Array.from({ length: HAND_COUNT }, (_, i) => ({ id: i + 1, connected: false, state: 'idle', jamo: '' })));
+    HANDS.map((id) => ({ id, connected: false, state: 'idle', jamo: '' })));
   const [job, setJob] = useState({ kind: '', word: '', plan: [], i: -1, status: 'idle' });
   const [conn, setConn] = useState(bus.real ? 'closed' : 'mock');
   const [system, setSystem] = useState(true);

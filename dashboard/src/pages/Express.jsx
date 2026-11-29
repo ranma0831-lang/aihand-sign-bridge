@@ -63,7 +63,7 @@ export default function Express() {
 
   return (
     <>
-      <PageHead title="지문자 표현" sub="단어를 입력하면 자모로 나눠 AI Hand 5대가 차례로 보여 줍니다. 2~3글자 단어를 추천해요." />
+      <PageHead title="지문자 표현" sub="단어를 입력하면 자모로 나눠 AI Hand 4대가 차례로 보여 줍니다. 2~3글자 단어를 추천해요." />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <Card className="lg:col-span-12">
           <form onSubmit={start} className="flex flex-wrap gap-2">

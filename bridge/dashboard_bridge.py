@@ -27,7 +27,7 @@ from pathlib import Path
 
 SCREEN_HINT = set()   # main()에서 control/word_to_sign.py 값으로 바꿈
 
-HANDS = (1, 2, 3, 4, 5)
+HANDS = (1, 2, 3, 4, 5)   # main()에서 control/hand_assign.py의 쓰는 손(예비 손 빼고)으로 바꿈
 ALIAS = {"쉼": "펼침", "칭찬": "ㅎ"}   # 대시보드 이름 → control 모양 이름
 
 
@@ -182,8 +182,9 @@ def main():
     control = Path(a.control).resolve()
     sys.path.insert(0, str(control))
     sys.path.insert(0, str(control.parent / "recognition"))
-    from hand_assign import plan_word
-    global SCREEN_HINT
+    from hand_assign import MOUNTS, plan_word
+    global SCREEN_HINT, HANDS
+    HANDS = tuple(sorted(MOUNTS))   # 11/29: 1·2번 손 통합, 2번 예비(SPARE_HANDS) -> (1, 3, 4, 5)
     try:   # 11/25부터: 손이 짝 모양을 내고 화면 안내도 띄우는 글자 (ㅓ ㅕ ㅔ ㅖ)
         from word_to_sign import SCREEN_HINT
     except ImportError:   # 예전 control

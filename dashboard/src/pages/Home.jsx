@@ -7,7 +7,7 @@ import { rankBoard } from '../lib/stats.js';
 import { SignImage } from './Chart.jsx';
 
 const SCREENS = [
-  { to: '/express', title: '지문자 표현', desc: '단어를 입력하면 AI Hand 5대가 차례로 보여 줘요', icon: 'text-square-linear' },
+  { to: '/express', title: '지문자 표현', desc: '단어를 입력하면 AI Hand 4대가 차례로 보여 줘요', icon: 'text-square-linear' },
   { to: '/learn', title: '학습', desc: 'AI Hand 시범을 보고 웹캠 앞에서 따라 해요', icon: 'book-bookmark-linear' },
   { to: '/quiz', title: '맞히기', desc: 'AI Hand가 만든 손 모양이 어떤 글자인지 골라요', icon: 'question-square-linear' },
   { to: '/challenge', title: '도전', desc: '5글자를 연속으로 따라 하고 순위에 올라요', icon: 'cup-star-linear' },

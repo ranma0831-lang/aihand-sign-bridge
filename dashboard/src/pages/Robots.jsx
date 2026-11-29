@@ -60,7 +60,7 @@ function DirectConnect() {
         <span className="text-xs text-mute font-normal ml-auto group-open:hidden">펼치기</span>
       </summary>
       <div className="mt-4 flex flex-col gap-3 text-sm">
-        <p className="text-mute">시연·통합 때는 <b className="text-ink">이정민 님 중앙 프로그램</b>이 중계 micro:bit로 손 5대를 움직입니다. 이 연결은 각도표를 실제 손으로 확인할 때만 쓰세요.
+        <p className="text-mute">시연·통합 때는 <b className="text-ink">이정민 님 중앙 프로그램</b>이 중계 micro:bit로 손 4대를 움직입니다. 이 연결은 각도표를 실제 손으로 확인할 때만 쓰세요.
           {bus.real && <b className="text-bad"> 지금은 중앙 프로그램에 연결되어 있어서, 여기서 연결해도 대시보드는 손에 명령을 보내지 않습니다.</b>}</p>
         {!hwSupported ? <p className="text-bad">이 브라우저는 블루투스 연결을 지원하지 않습니다. 크롬이나 엣지에서 열어 주세요.</p> : (
           <div className="flex flex-wrap gap-2">

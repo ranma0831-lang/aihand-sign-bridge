@@ -2,7 +2,8 @@
 // 메시지 형식은 dashboard/README.md 참고.
 import { KEYS } from './angleTable.js';
 
-export const HAND_COUNT = 5;
+// 쓰는 손 번호. 11/27 회의: 1·2번 손 통합, 2번은 예비 (control hand_assign.SPARE_HANDS)
+export const HANDS = [1, 3, 4, 5];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function createBus(url) {
@@ -53,7 +54,7 @@ export function mockBus() {
     real: false,
     on(f) {
       fns.add(f);
-      if (!greeted) { greeted = true; for (let h = 1; h <= HAND_COUNT; h++) emit({ type: 'hand_status', hand: h, connected: true }); }
+      if (!greeted) { greeted = true; for (const h of HANDS) emit({ type: 'hand_status', hand: h, connected: true }); }
       return () => fns.delete(f);
     },
     async send(m) {

@@ -5,6 +5,7 @@ import { Card, CardTitle, Icon, Pill } from '../components/ui.jsx';
 import { DIRS, FACES, KEYS, TABLE_INFO, hintPair, sameShapeGroups } from '../lib/angleTable.js';
 import { DOUBLE, VOWEL_SPLIT } from '../lib/hangul.js';
 import { useSystem } from '../lib/store.jsx';
+import { HANDS } from '../lib/bus.js';
 
 // AI Hand로 못 내거나 구분이 안 되는 글자. 각도표(s.table)에서 계산해서 각도표가 바뀌면 같이 바뀐다
 function LimitsCard({ table }) {
@@ -16,7 +17,7 @@ function LimitsCard({ table }) {
     { icon: 'running-round-linear', title: '움직임이 있는 글자 → 범위 밖', note: '손은 멈춘 모양만 낼 수 있어요. 쌍자음은 기본 자음 모양만, 겹모음은 두 모음으로 나눠 차례로, 숫자 11 이상은 건너뜁니다.',
       chips: [...Object.entries(DOUBLE).map(([d, b]) => `${d}→${b}`), ...Object.entries(VOWEL_SPLIT).map(([v, p]) => `${v}→${p.join('')}`), '11 이상'] },
     { icon: 'compass-linear', title: '손 방향이 없는 글자 → 짝 모양 + 화면 안내', note: '손끝이 앞을 향하는 방향은 손 배치 4가지에 없어서, 손가락이 같은 글자 모양을 내고 화면에 지문자 그림을 띄워요.',
-      chips: hints.map((k) => `${k} (${hintPair(table, KEYS, k) ?? '?'} 모양)`) },
+      chips: hints.length ? hints.map((k) => `${k} (${hintPair(table, KEYS, k) ?? '?'} 모양)`) : ['없음 (11/29부터 ㅓ ㅕ ㅔ ㅖ는 1번 손이 손목을 돌려 냄)'] },
     { icon: 'copy-linear', title: '손 모양이 같은 글자 → 손만 보고는 구분 안 됨', note: '같은 손이 같은 각도로 만들어요. 손가락을 벌리거나 끝마디만 굽힐 수 없어서 생깁니다. 맞히기 화면에서 헷갈리는 보기로 나와요.',
       chips: same.map((g) => g.join(' = ')) },
     { icon: 'gallery-wide-linear', title: '맡을 손이 없는 글자 → 화면 그림만', note: '각도표의 맡는 손이 "없음"인 글자예요.',
@@ -54,8 +55,8 @@ export default function Settings() {
   const setHandCfg = (id, patch) => updateSettings((p) => ({ hands: p.hands.map((h) => (h.id === id ? { ...h, ...patch } : h)) }));
   const setRow = (k, patch) => updateSettings((p) => ({ table: { ...p.table, [k]: { ...p.table[k], ...patch } } }));
   const setAngle = (k, i, v) => setRow(k, { angles: s.table[k].angles.map((a, j) => (j === i ? Math.max(0, Math.min(180, Number(v) || 0)) : a)) });
-  // 맡는 손 선택지: 각도표에 나온 조합(예: "1,2") + 손 1~5 + 화면 안내
-  const handOptions = [...new Set([...KEYS.map((k) => handsLabel(s.table[k]?.hands || [])).filter((v) => v.includes(',')), '1', '2', '3', '4', '5'])];
+  // 맡는 손 선택지: 각도표에 나온 조합 + 쓰는 손(2번 예비 빼고) + 화면 안내
+  const handOptions = [...new Set([...KEYS.map((k) => handsLabel(s.table[k]?.hands || [])).filter((v) => v.includes(',')), ...HANDS.map(String)])];
 
   function exportJson() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' }));

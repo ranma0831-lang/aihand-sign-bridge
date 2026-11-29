@@ -50,13 +50,16 @@ test('통계', () => {
 test('못 내는 글자: 같은 모양 묶음과 짝 모양', () => {
   const groups = sameShapeGroups(TABLE, KEYS).map((g) => g.join(''));
   for (const g of ['ㄹㅌ', 'ㅂ4', 'ㅅㅠ', 'ㄴ6']) assert.ok(groups.includes(g), g); // 11/25 각도표 회의 안건과 같음
-  assert.ok(!groups.some((g) => g.includes('ㅓ'))); // 화면 안내 글자는 따로
-  assert.equal(hintPair(TABLE, KEYS, 'ㅓ'), 'ㅏ');
+  assert.ok(!groups.some((g) => g.includes('ㅓ'))); // 11/29: ㅓ는 손목 0이라 ㅏ(손목 90)와 다른 모양
+  assert.ok(!KEYS.some((k) => TABLE[k].hint)); // 11/29: 화면 안내 글자 없음 (1·2번 손 통합)
+  const t = { 'ㅏ': { hands: [1], angles: [1, 2] }, 'ㅓ': { hands: [1], angles: [1, 2], hint: true } };
+  assert.equal(hintPair(t, ['ㅏ', 'ㅓ'], 'ㅓ'), 'ㅏ');
 });
 
 test('맞히기: 문제 글자와 보기', () => {
   const pool = quizPool(TABLE, KEYS);
-  assert.ok(pool.includes('ㄹ') && !pool.includes('ㅓ')); // ㅓ는 손 + 화면 안내라 문제에서 뺌
+  assert.ok(pool.includes('ㄹ') && pool.includes('ㅓ')); // 11/29: ㅓ도 1번 손이 손목을 돌려 내서 문제로 나옴
+  assert.ok(!quizPool({ 'ㅓ': { hands: [1], hint: true } }, ['ㅓ']).length); // 손 + 화면 안내 글자는 뺌
   for (let i = 0; i < 50; i++) {
     const c = quizChoices('ㄹ', TABLE, pool);
     assert.equal(c.length, 4);

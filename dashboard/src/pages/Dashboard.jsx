@@ -1,4 +1,4 @@
-// ① 통합 관제: 손 5대 협업 상태, 지금 작업, 진행률, 다음 손, 시스템 시작/정지 (F-08)
+// ① 통합 관제: 손 4대 협업 상태, 지금 작업, 진행률, 다음 손, 시스템 시작/정지 (F-08)
 import { Link } from 'react-router-dom';
 import { PageHead } from '../components/Shell.jsx';
 import { Card, CardTitle, Icon, Pill, Ring, Spark, Stat } from '../components/ui.jsx';
@@ -29,7 +29,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHead title="통합 관제" sub={`${today} · AI Hand ${connected}/5대 연결`}
+      <PageHead title="통합 관제" sub={`${today} · AI Hand ${connected}/${hands.length}대 연결`}
         right={
           <div className="flex gap-2">
             <button onClick={() => systemOn(!system)} className={`btn ${system ? 'btn-light' : 'btn-dark'}`}>
