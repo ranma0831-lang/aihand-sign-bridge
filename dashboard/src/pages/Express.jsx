@@ -8,7 +8,7 @@ import { jobView } from './Dashboard.jsx';
 import { say, startMessage } from '../lib/speech.js';
 
 // 시연용 예시 단어. 각도표 기준으로 모두 손으로 되는 단어는 진하게, 화면 안내 글자가 섞이면 점선
-const EXAMPLES = ['사랑', '하이', '이애', '안녕', '아기', '우유', '나비', '4'];
+const EXAMPLES = ['사랑', '하이', '안녕', '아기', '우유', '나비', '4']; // '이애'는 뜻 있는 단어가 아니라 뺌 (11/27 회의)
 
 const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
 

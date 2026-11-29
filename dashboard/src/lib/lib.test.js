@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toJamo } from './hangul.js';
 import { summary, byDay, byLetter } from './stats.js';
-import { assignHands, hintPair, quizChoices, quizPool, sameShapeGroups, rowsToTable, rowsToHands, TABLE, KEYS } from './angleTable.js';
+import { assignHands, hintPair, quizChoices, quizCorrect, quizPool, sameShapeGroups, rowsToTable, rowsToHands, TABLE, KEYS } from './angleTable.js';
 
 const j = (w) => toJamo(w).seq.map((x) => x.jamo).join('');
 
@@ -158,4 +158,12 @@ test('시트 각도표 읽기', async () => {
   const { order, table } = rowsToTable(parseCsv(lines.join('\r\n')));
   assert.deepEqual(order, KEYS);
   assert.deepEqual(table, TABLE);
+});
+
+test('맞히기: 손 모양이 같은 짝은 둘 다 정답', () => {
+  assert.ok(quizCorrect(TABLE, 'ㅅ', 'ㅅ'));
+  assert.ok(quizCorrect(TABLE, 'ㅅ', 'ㅠ') && quizCorrect(TABLE, 'ㅠ', 'ㅅ'));
+  assert.ok(quizCorrect(TABLE, 'ㄹ', 'ㅌ') && quizCorrect(TABLE, 'ㄴ', '6') && quizCorrect(TABLE, 'ㅂ', '4'));
+  assert.ok(!quizCorrect(TABLE, 'ㄷ', 'ㅌ')); // 비슷하지만 같지는 않은 글자는 오답
+  for (const g of sameShapeGroups(TABLE, KEYS)) for (const a of g) for (const b of g) assert.ok(quizCorrect(TABLE, a, b), `${a}/${b}`);
 });

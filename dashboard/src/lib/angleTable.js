@@ -124,6 +124,15 @@ export function sameShapeGroups(table, keys) {
 // 화면 안내 글자(ㅓ)가 손으로 대신 내는 짝 모양(ㅏ)
 export const hintPair = (table, keys, k) => keys.find((o) => o !== k && !table[o]?.hint && table[o]?.hands?.join() === table[k].hands.join() && table[o].angles.join() === table[k].angles.join());
 
+// 손 모양이 완전히 같은 글자인지 (같은 손 + 같은 각도: ㄹ=ㅌ, ㅅ=ㅠ, ㄴ=6, ㅂ=4 …)
+export const sameShape = (table, a, b) =>
+  !!table[a]?.hands?.length && !!table[b]?.hands?.length &&
+  table[a].hands.join() === table[b].hands.join() && table[a].angles.join() === table[b].angles.join();
+
+// 맞히기 정답 판정: 정답 글자이거나, 손 모양이 정답과 완전히 같은 글자면 정답으로 인정 (11/27 이정민)
+// 손만 보고는 ㅅ과 ㅠ를 구분할 수 없으므로 둘 다 맞게 처리한다
+export const quizCorrect = (table, target, picked) => picked === target || sameShape(table, target, picked);
+
 // 맞히기(5.4) 문제로 낼 수 있는 글자: 손이 맡고, 화면 안내가 따로 필요 없는 글자
 export const quizPool = (table, keys) => keys.filter((k) => table[k]?.hands?.length && !table[k].hint);
 
