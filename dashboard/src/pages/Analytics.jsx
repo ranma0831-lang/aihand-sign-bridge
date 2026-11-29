@@ -20,8 +20,8 @@ export default function Analytics() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <Card className="lg:col-span-12 grid grid-cols-2 md:grid-cols-4 gap-6">
           <Stat label="지문자 표현 횟수" value={s.expressCount} unit="회" />
-          <Stat label="학습 시도 성공률" value={s.recogRate} unit="%" hint="저장된 전체 시도 중 정답 비율" />
-          <Stat label="평균 시도 판정 시간" value={s.feedbackMs} unit="ms" hint="카메라 판정 시작부터 결정까지" />
+          <Stat label="학습 시도 성공률" value={s.recogRate} unit="%" hint="참고 목표 90% (N-02 인식률 대신 측정)" />
+          <Stat label="평균 시도 판정 시간" value={s.feedbackMs} unit="ms" hint="N-03 관련, 손 유지 약 1초 포함" />
           <Stat label="음성 인식 정확도" value={s.voiceAcc} unit="%" hint="목표 90% 이상 (N-04)" />
           <Stat label="학습 성공률" value={s.learnSuccess} unit="%" hint="첫 시도 정답, 목표 80% (S-09)" />
           <Stat label="맞히기 정답률" value={s.quizRate} unit="%" hint="목표 80% (S-10)" />
