@@ -127,6 +127,7 @@ test('학습 음성 피드백과 순위', async () => {
   assert.equal(resultLine(false, 'ㅏ', 'ㅓ'), '어로 보였어요. 아를 다시 보여 드릴게요.');
   assert.equal(resultLine(false, 'ㄱ', 'ㄹ'), '리을로 보였어요. 기역을 다시 보여 드릴게요.');
   assert.equal(resultLine(false, 'ㄱ', ''), '손 모양을 알아보지 못했어요. 기역을 다시 보여 드릴게요.'); // 중앙 프로그램 시간 초과
+  assert.equal(resultLine(false, 'ㄱ', 'ㄱ'), '시간이 다 됐어요. 기역 모양을 조금 더 오래 유지해 보세요.'); // 정답 모양이 보였지만 유지 전에 시간 초과
   assert.match(demoLine('ㅁ', null), /화면 그림/);
   const r = rankBoard([{ name: 'a', score: 3, ms: 9 }, { name: 'b', score: 4, ms: 20 }, { name: 'c', score: 4, ms: 10 }]);
   assert.deepEqual(r.map((x) => x.name), ['c', 'b', 'a']);
@@ -139,6 +140,55 @@ test('실제 카메라 고르기', async () => {
   assert.equal(pickCamera(cams, 'v').deviceId, 'v'); // 사용자가 고른 건 존중
   assert.equal(pickCamera([{ deviceId: 'v', label: 'OBS Virtual Camera' }], '').deviceId, 'v'); // 가상밖에 없으면 그거라도
   assert.match(cameraError({ name: 'NotReadableError' }), /Zoom/);
+});
+
+test('인식 결과는 명시적 통과와 목표 글자가 모두 필요하다', async () => {
+  const { isCurrentRecognitionResponse, isRecognitionError, isRecognizedTarget, newRecognitionRequestId } = await import('./recognition.js');
+  assert.equal(isRecognizedTarget({jamo: 'ㄱ', ok: true}, 'ㄱ'), true);
+  assert.equal(isRecognizedTarget({jamo: 'ㄱ', ok: false}, 'ㄱ'), false); // 타임아웃 직전 목표 글자
+  assert.equal(isRecognizedTarget({jamo: 'ㄱ'}, 'ㄱ'), false); // 구버전 서버
+  assert.equal(isRecognizedTarget({jamo: 'ㄱ', ok: 'true'}, 'ㄱ'), false);
+  assert.equal(isRecognizedTarget({jamo: 'ㄴ', ok: true}, 'ㄱ'), false);
+  assert.equal(isRecognitionError({status: 'error'}), true);
+  assert.equal(isRecognitionError({status: 'complete'}), false);
+  assert.equal(isRecognizedTarget({jamo: 'ㄱ', ok: true, status: 'error'}, 'ㄱ'), false);
+  const oldId = newRecognitionRequestId(), newId = newRecognitionRequestId();
+  assert.notEqual(oldId, newId);
+  assert.equal(isCurrentRecognitionResponse({requestId: oldId}, newId), false);
+  assert.equal(isCurrentRecognitionResponse({requestId: newId}, newId), true);
+  assert.equal(isCurrentRecognitionResponse({}, newId), false);
+  assert.equal(isCurrentRecognitionResponse({requestId: null}, null), false);
+});
+
+test('가짜 인식기도 명시적인 판정 결과를 보낸다', async () => {
+  const { mockBus } = await import('./bus.js');
+  const bus = mockBus();
+  const received = new Promise((resolve) => {
+    bus.on((m) => { if (m.type === 'recog') resolve(m); });
+  });
+  bus.send({type: 'recognize', requestId: 'recognition-test', jamo: 'ㄱ'});
+  const m = await received;
+  assert.equal(typeof m.ok, 'boolean');
+  assert.equal(m.ok, m.jamo === 'ㄱ');
+  assert.equal(m.prob, null);
+  assert.equal(m.requestId, 'recognition-test');
+  assert.ok(m.ms >= 1700); // 실제 모의 판정 대기 시간(타이머 오차 허용)
+});
+
+test('이전 도전의 결과 타이머는 새 도전이나 취소한 도전을 진행하지 않는다', async () => {
+  const { advanceCurrentChallenge } = await import('./recognition.js');
+  const state = { current: { phase: 'result', requestId: 'old' } };
+  let advances = 0;
+  const advance = () => { advances += 1; };
+  assert.equal(advanceCurrentChallenge(state, 'old', advance), true);
+  state.current = null; // 도전 취소
+  assert.equal(advanceCurrentChallenge(state, 'old', advance), false);
+  state.current = { phase: 'demo', requestId: 'new' }; // 새 도전
+  assert.equal(advanceCurrentChallenge(state, 'old', advance), false);
+  state.current = { phase: 'result', requestId: 'new' }; // 새 도전의 결과
+  assert.equal(advanceCurrentChallenge(state, 'old', advance), false);
+  assert.equal(advanceCurrentChallenge(state, 'new', advance), true);
+  assert.equal(advances, 2);
 });
 
 // 구글 시트 각도표: 주소 → CSV 주소, CSV → 각도표 (코드 안 각도표를 CSV로 바꿨다 되읽어 같은지)

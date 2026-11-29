@@ -97,7 +97,7 @@ export default function Dashboard() {
         <Card className="lg:col-span-8 grid grid-cols-2 md:grid-cols-4 gap-5 content-center">
           <Stat label="표현한 단어" value={s.expressCount} unit="개" />
           <Stat label="평균 표현 시간" value={s.expressAvgMs == null ? null : (s.expressAvgMs / 1000).toFixed(1)} unit="초" />
-          <Stat label="평균 피드백 시간" value={s.feedbackMs} unit="ms" hint="목표 1,000ms 이내" />
+          <Stat label="평균 시도 판정 시간" value={s.feedbackMs} unit="ms" hint="카메라 판정 시작부터 결정까지" />
           <Stat label="오류" value={s.errors} unit="건" />
         </Card>
 

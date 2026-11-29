@@ -20,8 +20,8 @@ export default function Analytics() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <Card className="lg:col-span-12 grid grid-cols-2 md:grid-cols-4 gap-6">
           <Stat label="지문자 표현 횟수" value={s.expressCount} unit="회" />
-          <Stat label="손 모양 인식률" value={s.recogRate} unit="%" hint="목표 90% 이상 (N-02)" />
-          <Stat label="평균 피드백 시간" value={s.feedbackMs} unit="ms" hint="목표 1초 이내 (N-03)" />
+          <Stat label="학습 시도 성공률" value={s.recogRate} unit="%" hint="저장된 전체 시도 중 정답 비율" />
+          <Stat label="평균 시도 판정 시간" value={s.feedbackMs} unit="ms" hint="카메라 판정 시작부터 결정까지" />
           <Stat label="음성 인식 정확도" value={s.voiceAcc} unit="%" hint="목표 90% 이상 (N-04)" />
           <Stat label="학습 성공률" value={s.learnSuccess} unit="%" hint="첫 시도 정답, 목표 80% (S-09)" />
           <Stat label="맞히기 정답률" value={s.quizRate} unit="%" hint="목표 80% (S-10)" />
@@ -55,7 +55,7 @@ export default function Analytics() {
                     <td className="px-6 py-2.5 whitespace-nowrap">{fmtMs(r.ms)}</td>
                     <td className="px-6 py-2.5"><span className={r.ok ? 'text-ok' : 'text-bad'}>{r.ok ? '성공' : '실패'}</span></td>
                     <td className="px-6 py-2.5 text-mute whitespace-nowrap">
-                      {[r.attempt && `${r.attempt}번째 시도`, r.prob && `정확도 ${Math.round(r.prob * 100)}%`, r.voice && (r.edited ? '음성 입력(수정함)' : '음성 입력')].filter(Boolean).join(' · ')}
+                      {[r.attempt && `${r.attempt}번째 시도`, r.prob != null && `모델 점수 ${Math.round(r.prob * 100)}%`, r.voice && (r.edited ? '음성 입력(수정함)' : '음성 입력')].filter(Boolean).join(' · ')}
                     </td>
                   </tr>
                 ))}

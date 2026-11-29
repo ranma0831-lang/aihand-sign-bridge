@@ -132,18 +132,29 @@ class Bridge:
             force_guide = bool(steps) and steps[0].hand is None
             loop = asyncio.get_running_loop()
             self.idle_stop.set()   # 대기 화면을 끝내야 같은 스레드에서 판정이 시작됨
+            restart_idle = False
+            status = "complete"
             try:
                 # 11/18 one_loop: (정답, 잡힌 글자, 걸린 초, 비고, 정답 그림 봤는지). 예전 4개짜리도 받게 앞 4개만 쓴다
                 res = await loop.run_in_executor(
                     self.cam_pool, lambda: self.judge.judge(target, timeout, "대시보드에서 연결됨", "대시보드 학습", force_guide))
                 ok, got, sec, note = res[:4]
+                restart_idle = True
             except KeyboardInterrupt:   # 웹캠 창에서 q
-                ok, got, sec, note = False, "", 0, "웹캠 창에서 끝냄"
-            # CamJudge는 확신도를 따로 주지 않아서 prob는 비움. 못 알아보면 jamo가 빈 문자열
-            await self.emit({"type": "recog", "jamo": got or "", "prob": None, "ms": round(sec * 1000), "note": note})
-            # clear는 여기서 (idle 안에서 하면, 다음 recognize의 set을 지워 판정이 영영 안 시작될 수 있음)
-            self.idle_stop.clear()
-            loop.run_in_executor(self.cam_pool, self.idle)
+                status, ok, got, sec, note = "error", False, "", None, "웹캠 창에서 인식이 중단됐습니다."
+            except Exception as e:
+                # 카메라나 모델 오류를 오답으로 기록하지 않고 화면에서 재시도할 수 있게 전달한다.
+                print("인식 오류:", type(e).__name__)
+                status, ok, got, sec, note = "error", False, "", None, "카메라 또는 인식 프로그램에 오류가 발생했습니다."
+            try:
+                # CamJudge는 확신도를 따로 주지 않아서 prob는 비움. 못 알아보면 jamo가 빈 문자열
+                await self.emit({"type": "recog", "requestId": m.get("requestId"), "status": status, "jamo": got or "", "ok": ok is True,
+                                 "prob": None, "ms": round(sec * 1000) if sec is not None else None, "note": note})
+            finally:
+                # 오류나 전송 취소 후에도 이벤트를 복구한다. 실패한 카메라를 대기 루프에서 반복 호출하지 않는다.
+                self.idle_stop.clear()
+                if restart_idle:
+                    loop.run_in_executor(self.cam_pool, self.idle)
 
     async def serve(self, ws):
         self.clients.add(ws)

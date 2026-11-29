@@ -4,6 +4,7 @@ import { createBus, HAND_COUNT } from './bus.js';
 import { toJamo } from './hangul.js';
 import { HAND_LAYOUT, REST, SHEET_URL, TABLE, TABLE_INFO, assignHands, fetchSheetTable, praiseAngles } from './angleTable.js';
 import * as hw from './hw.js';
+import { newRecognitionRequestId } from './recognition.js';
 
 const Ctx = createContext(null);
 export const useSystem = () => useContext(Ctx);
@@ -161,7 +162,11 @@ export function SystemProvider({ children }) {
     estop: () => { bus.send({ type: 'estop' }); setHands(idleHands); },
     test: (hand, jamo) => bus.send({ type: 'test', hand, jamo, angles: anglesOf(settings, jamo) }),
     // mode: 인식 모델이 고를 범위 (ㅏ와 1처럼 비슷한 모양이 섞이지 않게, 이정민 님 predict_in_mode)
-    recognize: (jamo) => bus.send({ type: 'recognize', jamo, mode: /^\d+$/.test(jamo) ? '숫자' : '글자', timeout: 10 }),
+    recognize: (jamo) => {
+      const requestId = newRecognitionRequestId();
+      bus.send({ type: 'recognize', requestId, jamo, mode: /^\d+$/.test(jamo) ? '숫자' : '글자', timeout: 10 });
+      return requestId;
+    },
     praise: (hand) => bus.send({ type: 'praise', hand }),
     systemOn(on) {
       setSystem(on);

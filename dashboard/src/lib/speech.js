@@ -45,4 +45,4 @@ export function roParticle(word) {
   return jong === 0 || jong === 8 ? '로' : '으로';
 }
 export const resultLine = (ok, target, seen) =>
-  ok ? '정답이에요. 잘했어요!' : !seen ? `손 모양을 알아보지 못했어요. ${jamoName(target)}${objParticle(jamoName(target))} 다시 보여 드릴게요.` : `${jamoName(seen)}${roParticle(jamoName(seen))} 보였어요. ${jamoName(target)}${objParticle(jamoName(target))} 다시 보여 드릴게요.`;
+  ok ? '정답이에요. 잘했어요!' : seen === target ? `시간이 다 됐어요. ${jamoName(target)} 모양을 조금 더 오래 유지해 보세요.` : !seen ? `손 모양을 알아보지 못했어요. ${jamoName(target)}${objParticle(jamoName(target))} 다시 보여 드릴게요.` : `${jamoName(seen)}${roParticle(jamoName(seen))} 보였어요. ${jamoName(target)}${objParticle(jamoName(target))} 다시 보여 드릴게요.`;

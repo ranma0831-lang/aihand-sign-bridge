@@ -77,10 +77,11 @@ export function mockBus() {
           break;
         }
         case 'recognize': { // 사용자가 손을 2초쯤 들고 있다고 치고 70% 확률로 정답
+          const start = performance.now();
           await wait(1800 + Math.random() * 600);
           const ok = Math.random() < 0.7;
           const jamo = ok ? m.jamo : KEYS.filter((j) => j !== m.jamo)[Math.floor(Math.random() * (KEYS.length - 1))];
-          emit({ type: 'recog', jamo, prob: +(0.55 + Math.random() * 0.44).toFixed(2), ms: 280 + Math.round(Math.random() * 520) });
+          emit({ type: 'recog', requestId: m.requestId, jamo, ok, prob: null, ms: Math.round(performance.now() - start) });
           break;
         }
         default: break; // system 등은 가짜 PC가 따로 할 일이 없다

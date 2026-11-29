@@ -12,8 +12,8 @@ export function summary(log) {
   return {
     expressCount: ex.length,
     expressAvgMs: avg(ex.map((r) => r.ms)),
-    recogRate: pct(learn.filter((r) => r.ok).length, learn.length), // N-02: 모든 시도 중 정답 판정 비율
-    feedbackMs: avg(learn.map((r) => r.ms)), // N-03
+    recogRate: pct(learn.filter((r) => r.ok).length, learn.length), // 저장된 모든 학습 시도 중 정답 판정 비율
+    feedbackMs: avg(learn.map((r) => r.ms)), // 카메라 판정 시작부터 결정까지의 평균 시간
     learnSuccess: pct(first.filter((r) => r.ok).length, first.length), // S-09: 첫 시도 성공 비율
     voiceAcc: pct(voice.filter((r) => !r.edited).length, voice.length), // N-04: 고치지 않고 쓴 음성 입력 비율
     quizRate: pct(quiz.filter((r) => r.ok).length, quiz.length),

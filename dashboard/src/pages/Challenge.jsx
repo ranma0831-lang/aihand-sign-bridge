@@ -1,5 +1,5 @@
 // 도전: 이름 입력 → 글자 5개를 연속으로 따라 하기 → 점수 → 순위표 (멘토 제안 시연 흐름)
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PageHead } from '../components/Shell.jsx';
 import { Card, CardTitle, Icon, Pill } from '../components/ui.jsx';
 import { useBusEvent, useSystem } from '../lib/store.jsx';
@@ -9,6 +9,7 @@ import { demoLine, followLine, jamoName, roParticle, say } from '../lib/speech.j
 import { rankBoard } from '../lib/stats.js';
 import { LETTERS } from './Learn.jsx';
 import { isScreen } from '../lib/angleTable.js';
+import { advanceCurrentChallenge, isCurrentRecognitionResponse, isRecognitionError, isRecognizedTarget } from '../lib/recognition.js';
 
 const COUNT = 5;
 const shuffle = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
@@ -20,7 +21,10 @@ export default function Challenge() {
   const [name, setName] = useState('');
   const [run, setRunState] = useState(null); // {name, letters, i, phase:'demo'|'follow'|'result'|'end', results, t0, hand, ms}
   const runRef = useRef(null); // 타이머·메시지 처리에서 최신 상태를 읽으려고 같이 둔다
+  const timerRef = useRef(null);
   const setRun = (r) => { runRef.current = r; setRunState(r); };
+  const clearAdvance = () => { if (timerRef.current !== null) clearTimeout(timerRef.current); timerRef.current = null; };
+  useEffect(() => () => { clearTimeout(timerRef.current); runRef.current = null; }, []);
   const speak = (text) => settings.voice && say(text);
   const ranked = rankBoard(board);
 
@@ -33,6 +37,7 @@ export default function Challenge() {
 
   function begin(e) {
     e.preventDefault();
+    clearAdvance();
     const who = name.trim();
     if (!who) { toast('이름을 입력해 주세요.', 'error'); return; }
     // 로봇이 직접 시범을 보일 수 있는 글자 중에서 고른다
@@ -52,24 +57,47 @@ export default function Challenge() {
     speak(`${r.name}님, ${COUNT}개 중에 ${score}개 맞혔어요!${score === COUNT ? ' 만점이에요!' : ''}`);
   }
 
-  function quit() { stop(); setRun(null); }
+  function quit() { clearAdvance(); stop(); setRun(null); }
+
+  function retryRecognition() {
+    const r = runRef.current;
+    if (!r || r.phase !== 'error') return;
+    const requestId = recognize(r.letters[r.i]);
+    setRun({ ...r, phase: 'follow', requestId });
+    speak(followLine());
+  }
 
   useBusEvent((m) => {
     const r = runRef.current;
     if (!r) return;
     if (m.type === 'done' && r.phase === 'demo') {
-      setRun({ ...r, phase: 'follow' });
-      recognize(r.letters[r.i]);
+      const requestId = recognize(r.letters[r.i]);
+      setRun({ ...r, phase: 'follow', requestId });
       speak(followLine());
     }
     if (m.type === 'recog' && r.phase === 'follow') {
+      if (typeof m.requestId !== 'string') {
+        setRun({ ...r, phase: 'error', errorNote: '인식 서버와 화면의 버전이 맞지 않습니다.' });
+        speak('인식 서버와 화면을 함께 업데이트해 주세요.');
+        return;
+      }
+      if (!isCurrentRecognitionResponse(m, r.requestId)) return;
+      if (isRecognitionError(m)) {
+        setRun({ ...r, phase: 'error', errorNote: m.note });
+        speak('인식에 문제가 생겼어요. 카메라를 확인하고 다시 시도해 주세요.');
+        return;
+      }
       const target = r.letters[r.i];
-      const ok = m.jamo === target;
-      setRun({ ...r, phase: 'result', seen: m.jamo, results: [...r.results, ok] });
+      const ok = isRecognizedTarget(m, target);
+      setRun({ ...r, phase: 'result', seen: m.jamo, note: m.note, results: [...r.results, ok] });
       addLog({ kind: '학습', text: target, ms: m.ms, ok, attempt: 1, prob: m.prob });
-      speak(ok ? '정답!' : m.jamo ? `아쉬워요. ${jamoName(m.jamo)}${roParticle(jamoName(m.jamo))} 보였어요.` : '아쉬워요. 손 모양을 알아보지 못했어요.');
+      speak(ok ? '정답!' : m.jamo === target ? '아쉬워요. 시간이 다 됐어요.' : m.jamo ? `아쉬워요. ${jamoName(m.jamo)}${roParticle(jamoName(m.jamo))} 보였어요.` : '아쉬워요. 손 모양을 알아보지 못했어요.');
       if (ok && r.hand) praise(r.hand);
-      setTimeout(next, 1800);
+      clearAdvance();
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        advanceCurrentChallenge(runRef, m.requestId, next);
+      }, 1800);
     }
   });
 
@@ -128,8 +156,10 @@ export default function Challenge() {
                     <p className="text-2xl font-semibold mt-1">
                       {run.phase === 'demo' && (run.hand ? `손 ${run.hand}의 시범을 보세요` : '화면 그림을 보세요')}
                       {run.phase === 'follow' && '카메라 앞에서 따라 하세요'}
-                      {run.phase === 'result' && (run.results.at(-1) ? '정답!' : `아쉬워요 (${run.seen ? `${run.seen}로 보임` : '손을 못 찾음'})`)}
+                      {run.phase === 'error' && '인식에 문제가 생겼어요'}
+                      {run.phase === 'result' && (run.results.at(-1) ? '정답!' : `아쉬워요 (${[run.seen ? `${run.seen}로 보임` : '손을 못 찾음', run.note].filter(Boolean).join(', ')})`)}
                     </p>
+                    {run.phase === 'error' && <><p className="text-sm text-white/70 mt-2">{run.errorNote} 카메라를 확인해 주세요.</p><button onClick={retryRecognition} className="btn bg-white text-ink mt-3">다시 시도</button></>}
                   </div>
                 </div>
               )}

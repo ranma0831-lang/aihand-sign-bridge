@@ -1,5 +1,5 @@
 // ③ 학습: 글자 선택 → AI Hand 시범 → 웹캠으로 따라 하기 → 정답/오답 (F-05, F-06, F-07)
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { PageHead } from '../components/Shell.jsx';
 import { Card, CardTitle, Icon, Pill, Ring } from '../components/ui.jsx';
 import { KEYS, isScreen } from '../lib/angleTable.js';
@@ -7,6 +7,7 @@ import { useBusEvent, useSystem } from '../lib/store.jsx';
 import { useCamera } from '../lib/useCamera.js';
 import CameraBox from '../components/CameraBox.jsx';
 import { demoLine, followLine, resultLine, say } from '../lib/speech.js';
+import { isCurrentRecognitionResponse, isRecognitionError, isRecognizedTarget } from '../lib/recognition.js';
 
 export const LETTERS = KEYS; // 각도표 글자 그대로: 자음 14, 모음 17, 숫자 1~10 (인식 모델과 같은 범위)
 
@@ -19,6 +20,7 @@ export default function Learn() {
   const [attempt, setAttempt] = useState(1);
   const [hand, setHand] = useState(null);
   const [result, setResult] = useState(null);
+  const requestId = useRef(null);
   const [streak, setStreak] = useState(0);
   const cam = useCamera();
   const learned = new Set(log.filter((r) => r.kind === '학습' && r.ok).map((r) => r.text));
@@ -31,13 +33,26 @@ export default function Learn() {
     setHand(h);
     speak(demoLine(j, h));
   }
-  function follow() { setPhase('follow'); setResult(null); cam.start(); recognize(target); speak(followLine()); }
-  function retry() { setAttempt((a) => a + 1); follow(); }
+  function follow() { setPhase('follow'); setResult(null); cam.start(); requestId.current = recognize(target); speak(followLine()); }
+  function retry() { if (!result?.error) setAttempt((a) => a + 1); follow(); }
 
   useBusEvent((m) => {
     if (m.type === 'done' && phase === 'demo') follow();
     if (m.type === 'recog' && phase === 'follow') {
-      const ok = m.jamo === target;
+      if (typeof m.requestId !== 'string') {
+        requestId.current = null;
+        setResult({ ok: false, error: true, note: '인식 서버와 화면의 버전이 맞지 않습니다.' }); setPhase('result');
+        speak('인식 서버와 화면을 함께 업데이트해 주세요.');
+        return;
+      }
+      if (!isCurrentRecognitionResponse(m, requestId.current)) return;
+      requestId.current = null;
+      if (isRecognitionError(m)) {
+        setResult({ ...m, ok: false, error: true }); setPhase('result');
+        speak('인식에 문제가 생겼어요. 카메라를 확인하고 다시 시도해 주세요.');
+        return;
+      }
+      const ok = isRecognizedTarget(m, target);
       setResult({ ...m, ok }); setPhase('result');
       setStreak((s) => (ok ? s + 1 : 0));
       addLog({ kind: '학습', text: target, ms: m.ms, ok, attempt, prob: m.prob });
@@ -103,10 +118,12 @@ export default function Learn() {
           {phase === 'result' && result && (
             <div className="flex flex-col items-center gap-2">
               <Icon name={result.ok ? 'check-circle-bold' : 'close-circle-bold'} className={`text-6xl ${result.ok ? 'text-ok' : 'text-bad'}`} />
-              <p className="text-2xl font-bold">{result.ok ? '정답입니다' : '다시 해 볼까요'}</p>
-              <p className="text-mute">정답 <b className="text-ink">{target}</b> · 인식 <b className="text-ink">{result.jamo || "못 찾음"}</b></p>
-              <p className="text-sm text-mute num">{result.prob != null && `정확도 ${Math.round(result.prob * 100)}% · `}피드백 {result.ms}ms</p>
-              {!result.ok && <p className="text-sm">AI Hand가 정답 동작을 다시 보여 줍니다</p>}
+              <p className="text-2xl font-bold">{result.error ? '인식에 문제가 생겼어요' : result.ok ? '정답입니다' : '다시 해 볼까요'}</p>
+              {result.error ? <p className="text-mute">{result.note} 카메라를 확인하고 다시 시도해 주세요.</p> : <>
+                <p className="text-mute">정답 <b className="text-ink">{target}</b> · 인식 <b className="text-ink">{result.jamo || "못 찾음"}</b>{result.note && ` (${result.note})`}</p>
+                <p className="text-sm text-mute num">{result.prob != null && `모델 점수 ${Math.round(result.prob * 100)}% · `}시도 판정 {result.ms}ms</p>
+                {!result.ok && <p className="text-sm">AI Hand가 정답 동작을 다시 보여 줍니다</p>}
+              </>}
               <div className="flex gap-2 mt-2">
                 {!result.ok && <button onClick={retry} className="btn btn-dark"><Icon name="restart-bold" />다시 따라 하기</button>}
                 <button onClick={() => { setPhase('pick'); setTarget(null); }} className="btn btn-light">다른 글자</button>
