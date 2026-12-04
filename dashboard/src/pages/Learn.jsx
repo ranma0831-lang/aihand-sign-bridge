@@ -7,7 +7,7 @@ import { useBusEvent, useSystem } from '../lib/store.jsx';
 import { useCamera } from '../lib/useCamera.js';
 import CameraBox from '../components/CameraBox.jsx';
 import { demoLine, followLine, resultLine, say } from '../lib/speech.js';
-import { isCurrentRecognitionResponse, isRecognitionError, isRecognizedTarget } from '../lib/recognition.js';
+import { demoCompletionStatus, isCurrentRecognitionResponse, isRecognitionError, isRecognizedTarget, newRecognitionRequestId, recognitionTransportFailure } from '../lib/recognition.js';
 
 export const LETTERS = KEYS; // 각도표 글자 그대로: 자음 14, 모음 17, 숫자 1~10 (인식 모델과 같은 범위)
 
@@ -21,23 +21,47 @@ export default function Learn() {
   const [hand, setHand] = useState(null);
   const [result, setResult] = useState(null);
   const requestId = useRef(null);
+  const demoRequestId = useRef(null);
   const [streak, setStreak] = useState(0);
   const cam = useCamera();
   const learned = new Set(log.filter((r) => r.kind === '학습' && r.ok).map((r) => r.text));
   const speak = (text) => settings.voice && say(text);
 
-  function pick(j) {
-    if (phase === 'demo' || phase === 'follow') return;
-    setTarget(j); setAttempt(1); setResult(null); setPhase('demo');
-    const h = demo(j);
+  function beginDemo(j) {
+    setTarget(j); setResult(null); setPhase('demo');
+    demoRequestId.current = newRecognitionRequestId();
+    const h = demo(j, { requestId: demoRequestId.current });
     setHand(h);
     speak(demoLine(j, h));
   }
+  function pick(j) {
+    if (phase === 'demo' || phase === 'follow') return;
+    setAttempt(1); beginDemo(j);
+  }
   function follow() { setPhase('follow'); setResult(null); cam.start(); requestId.current = recognize(target); speak(followLine()); }
-  function retry() { if (!result?.error) setAttempt((a) => a + 1); follow(); }
+  function retry() {
+    if (result?.errorStage === 'demo') { beginDemo(target); return; }
+    if (!result?.error) setAttempt((a) => a + 1);
+    follow();
+  }
 
   useBusEvent((m) => {
-    if (m.type === 'done' && phase === 'demo') follow();
+    const failure = recognitionTransportFailure(phase, m, demoRequestId.current, requestId.current);
+    if (failure) {
+      requestId.current = demoRequestId.current = null;
+      setResult({ ok: false, error: true, ...failure });
+      setPhase('result');
+      return;
+    }
+    if (m.type === 'done' && phase === 'demo') {
+      const status = demoCompletionStatus(m, demoRequestId.current);
+      if (status === 'unsupported') {
+        setResult({ ok: false, error: true, errorStage: 'demo', note: '시범 서버와 화면의 버전이 맞지 않습니다.' });
+        setPhase('result');
+        return;
+      }
+      if (status === 'current') follow();
+    }
     if (m.type === 'recog' && phase === 'follow') {
       if (typeof m.requestId !== 'string') {
         requestId.current = null;
@@ -56,7 +80,7 @@ export default function Learn() {
       setResult({ ...m, ok }); setPhase('result');
       setStreak((s) => (ok ? s + 1 : 0));
       addLog({ kind: '학습', text: target, ms: m.ms, ok, attempt, prob: m.prob });
-      speak(resultLine(ok, target, m.jamo));
+      speak(resultLine(ok, target, m.jamo, m.note));
       if (ok && hand) praise(hand); // 정답이면 칭찬 동작
       if (!ok) demo(target); // 오답이면 정답 동작을 다시 보여 준다
     }
@@ -119,7 +143,7 @@ export default function Learn() {
             <div className="flex flex-col items-center gap-2">
               <Icon name={result.ok ? 'check-circle-bold' : 'close-circle-bold'} className={`text-6xl ${result.ok ? 'text-ok' : 'text-bad'}`} />
               <p className="text-2xl font-bold">{result.error ? '인식에 문제가 생겼어요' : result.ok ? '정답입니다' : '다시 해 볼까요'}</p>
-              {result.error ? <p className="text-mute">{result.note} 카메라를 확인하고 다시 시도해 주세요.</p> : <>
+              {result.error ? <p className="text-mute">{result.note} PC 연결과 카메라를 확인하고 다시 시도해 주세요.</p> : <>
                 <p className="text-mute">정답 <b className="text-ink">{target}</b> · 인식 <b className="text-ink">{result.jamo || "못 찾음"}</b>{result.note && ` (${result.note})`}</p>
                 <p className="text-sm text-mute num">{result.prob != null && `모델 점수 ${Math.round(result.prob * 100)}% · `}시도 판정 {result.ms}ms</p>
                 {!result.ok && <p className="text-sm">AI Hand가 정답 동작을 다시 보여 줍니다</p>}

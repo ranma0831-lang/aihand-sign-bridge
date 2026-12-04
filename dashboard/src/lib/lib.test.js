@@ -1,10 +1,106 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toJamo } from './hangul.js';
+import { toJamo, unsupportedInputMessage } from './hangul.js';
 import { summary, byDay, byLetter } from './stats.js';
 import { assignHands, hintPair, quizChoices, quizCorrect, quizPool, sameShapeGroups, rowsToTable, rowsToHands, TABLE, KEYS } from './angleTable.js';
+import { createCameraSession } from './camera.js';
 
 const j = (w) => toJamo(w).seq.map((x) => x.jamo).join('');
+
+test('지원하지 않는 입력은 표현 전 명확히 안내하고 정상 숫자는 허용한다', () => {
+  assert.match(unsupportedInputMessage(toJamo('사랑12').skipped), /12.*표현할 수 없습니다/);
+  assert.match(unsupportedInputMessage(toJamo('abc').skipped), /a b c/);
+  assert.equal(unsupportedInputMessage(toJamo('1 10').skipped), '');
+  assert.equal(unsupportedInputMessage(toJamo('사랑').skipped), '');
+});
+
+function fakeCameraStream(id) {
+  const track = { stopped: false, onEnded: null, stop() { this.stopped = true; }, getSettings() { return { deviceId: id }; },
+    addEventListener(event, cb) { if (event === 'ended') this.onEnded = cb; } };
+  return { track, getTracks: () => [track], getVideoTracks: () => [track] };
+}
+
+function cameraSession(mediaDevices) {
+  const seen = { streams: [], errors: [], devices: [], chosen: [], missing: 0 };
+  const session = createCameraSession({ mediaDevices,
+    onStream: (stream) => seen.streams.push(stream), onError: (error) => seen.errors.push(error),
+    onDevices: (devices) => seen.devices.push(devices), onDevice: (id) => seen.chosen.push(id),
+    onMissingSaved: () => { seen.missing += 1; },
+  });
+  return { session, seen };
+}
+
+test('화면을 떠나면 늦게 열린 카메라도 중지하고 중복 요청을 만들지 않는다', async () => {
+  let resolveOpen, calls = 0;
+  const camera = fakeCameraStream('physical');
+  const { session, seen } = cameraSession({ getUserMedia: () => { calls += 1; return new Promise((resolve) => { resolveOpen = resolve; }); } });
+  const first = session.start();
+  const second = session.start();
+  assert.equal(calls, 1);
+  session.stop(); // route change or camera disabled while permission is pending
+  resolveOpen(camera);
+  await Promise.all([first, second]);
+  assert.equal(camera.track.stopped, true);
+  assert.equal(seen.streams.includes(camera), false);
+  assert.deepEqual(seen.errors, []);
+});
+
+test('늦은 이전 카메라 요청이 새로 선택한 카메라를 덮지 않는다', async () => {
+  const waits = [];
+  const first = fakeCameraStream('old'), second = fakeCameraStream('new');
+  const { session, seen } = cameraSession({ getUserMedia: () => new Promise((resolve) => waits.push(resolve)) });
+  const opening = session.start();
+  const choosing = session.choose('new');
+  waits[1](second); await choosing;
+  waits[0](first); await opening;
+  assert.equal(first.track.stopped, true);
+  assert.equal(second.track.stopped, false);
+  assert.equal(seen.streams.at(-1), second);
+  session.stop();
+  assert.equal(second.track.stopped, true);
+});
+
+test('가상 기본 카메라를 물리 카메라로 바꾸기 전에 기존 장치를 놓는다', async () => {
+  const initial = fakeCameraStream('virtual'), physical = fakeCameraStream('physical');
+  let calls = 0;
+  const { session, seen } = cameraSession({
+    async getUserMedia() { calls += 1; if (calls === 1) return initial; assert.equal(initial.track.stopped, true); return physical; },
+    async enumerateDevices() { return [{ kind: 'videoinput', deviceId: 'virtual', label: 'Virtual camera' }, { kind: 'videoinput', deviceId: 'physical', label: 'Real camera' }]; },
+  });
+  await session.start();
+  assert.equal(seen.streams.at(-1), physical);
+  assert.deepEqual(seen.chosen, ['physical']);
+  session.stop();
+  assert.equal(physical.track.stopped, true);
+});
+
+test('저장한 카메라가 없으면 기본 장치로 되돌린다', async () => {
+  const camera = fakeCameraStream('physical');
+  let calls = 0;
+  const { session, seen } = cameraSession({
+    async getUserMedia() { calls += 1; if (calls === 1) throw Object.assign(new Error('gone'), { name: 'NotFoundError' }); return camera; },
+    async enumerateDevices() { return [{ kind: 'videoinput', deviceId: 'physical', label: 'Real camera' }]; },
+  });
+  await session.start('missing');
+  assert.equal(seen.missing, 1);
+  assert.equal(calls, 2);
+  assert.equal(seen.streams.at(-1), camera);
+  assert.deepEqual(seen.errors, []);
+  session.stop();
+});
+
+test('카메라 연결이 끊기면 미리보기를 내리고 다시 시도할 수 있다', async () => {
+  const old = fakeCameraStream('old'), fresh = fakeCameraStream('new');
+  let calls = 0;
+  const { session, seen } = cameraSession({ async getUserMedia() { calls += 1; return calls === 1 ? old : fresh; } });
+  await session.start();
+  old.track.onEnded();
+  assert.equal(seen.streams.at(-1), null);
+  assert.match(seen.errors.at(-1), /연결이 끊겼습니다/);
+  await session.start();
+  assert.equal(seen.streams.at(-1), fresh);
+  session.stop();
+});
 
 test('자모 분해', () => {
   assert.equal(j('사랑'), 'ㅅㅏㄹㅏㅇ');
@@ -123,14 +219,19 @@ test('음성 안내 문장', async () => {
 });
 
 test('학습 음성 피드백과 순위', async () => {
-  const { resultLine, demoLine } = await import('./speech.js');
+  const { resultLine, challengeResultLine, demoLine } = await import('./speech.js');
   const { rankBoard } = await import('./stats.js');
   assert.equal(resultLine(true, 'ㄱ', 'ㄱ'), '정답이에요. 잘했어요!');
   assert.equal(resultLine(false, 'ㄱ', 'ㄴ'), '니은으로 보였어요. 기역을 다시 보여 드릴게요.');
   assert.equal(resultLine(false, 'ㅏ', 'ㅓ'), '어로 보였어요. 아를 다시 보여 드릴게요.');
   assert.equal(resultLine(false, 'ㄱ', 'ㄹ'), '리을로 보였어요. 기역을 다시 보여 드릴게요.');
   assert.equal(resultLine(false, 'ㄱ', ''), '손 모양을 알아보지 못했어요. 기역을 다시 보여 드릴게요.'); // 중앙 프로그램 시간 초과
-  assert.equal(resultLine(false, 'ㄱ', 'ㄱ'), '시간이 다 됐어요. 기역 모양을 조금 더 오래 유지해 보세요.'); // 정답 모양이 보였지만 유지 전에 시간 초과
+  assert.equal(resultLine(false, 'ㄱ', 'ㄱ', '시간 초과'), '시간이 다 됐어요. 기역 모양을 조금 더 오래 유지해 보세요.');
+  assert.equal(resultLine(false, 'ㄱ', 'ㄱ', '건너뜀'), '이번 글자를 건너뛰었어요.');
+  assert.equal(resultLine(false, 'ㄱ', 'ㄱ'), '아직 정답으로 확인하지 못했어요.');
+  assert.equal(challengeResultLine(false, 'ㄱ', 'ㄱ', '건너뜀'), '이번 글자를 건너뛰었어요.');
+  assert.equal(challengeResultLine(false, 'ㄱ', 'ㄱ', '시간 초과'), '아쉬워요. 시간이 다 됐어요.');
+  assert.equal(challengeResultLine(false, 'ㄱ', 'ㄱ'), '아직 정답으로 확인하지 못했어요.');
   assert.match(demoLine('ㅁ', null), /화면 그림/);
   const r = rankBoard([{ name: 'a', score: 3, ms: 9 }, { name: 'b', score: 4, ms: 20 }, { name: 'c', score: 4, ms: 10 }]);
   assert.deepEqual(r.map((x) => x.name), ['c', 'b', 'a']);
@@ -163,6 +264,17 @@ test('인식 결과는 명시적 통과와 목표 글자가 모두 필요하다'
   assert.equal(isCurrentRecognitionResponse({requestId: null}, null), false);
 });
 
+test('연결 실패는 현재 시범·인식만 중단하고 이전 요청 오류는 무시한다', async () => {
+  const { recognitionTransportFailure } = await import('./recognition.js');
+  const send = (command, requestId) => ({ type: 'send_error', command, requestId, msg: 'PC 연결 실패' });
+  assert.deepEqual(recognitionTransportFailure('demo', send('demo', 'd1'), 'd1', null), { errorStage: 'demo', note: 'PC 연결 실패' });
+  assert.deepEqual(recognitionTransportFailure('follow', send('recognize', 'r1'), 'd1', 'r1'), { errorStage: 'recognize', note: 'PC 연결 실패' });
+  assert.equal(recognitionTransportFailure('follow', send('recognize', 'old'), 'd1', 'r1'), null);
+  assert.equal(recognitionTransportFailure('follow', send('demo', 'd1'), 'd1', 'r1'), null);
+  assert.equal(recognitionTransportFailure('result', { type: 'conn', ok: false }, 'd1', 'r1'), null);
+  assert.deepEqual(recognitionTransportFailure('demo', { type: 'conn', ok: false }, 'd1', null), { errorStage: 'demo', note: '중앙 PC 연결이 끊겼습니다.' });
+});
+
 test('가짜 인식기도 명시적인 판정 결과를 보낸다', async () => {
   const { mockBus } = await import('./bus.js');
   const bus = mockBus();
@@ -176,6 +288,21 @@ test('가짜 인식기도 명시적인 판정 결과를 보낸다', async () => 
   assert.equal(m.prob, null);
   assert.equal(m.requestId, 'recognition-test');
   assert.ok(m.ms >= 1700); // 실제 모의 판정 대기 시간(타이머 오차 허용)
+});
+
+test('시범 완료는 현재 요청만 수락하며 모의 시범도 요청 번호를 돌려준다', async () => {
+  const { demoCompletionStatus, isCurrentJobCompletion } = await import('./recognition.js');
+  const { mockBus } = await import('./bus.js');
+  assert.equal(demoCompletionStatus({ requestId: 'new' }, 'new'), 'current');
+  assert.equal(demoCompletionStatus({ requestId: 'old' }, 'new'), 'stale');
+  assert.equal(demoCompletionStatus({}, 'new'), 'unsupported');
+  assert.equal(isCurrentJobCompletion({ kind: 'demo', requestId: 'new' }, { requestId: 'old' }), false);
+  assert.equal(isCurrentJobCompletion({ kind: 'demo', requestId: 'new' }, { requestId: 'new' }), true);
+  assert.equal(isCurrentJobCompletion({ kind: 'express' }, {}), true);
+  const bus = mockBus();
+  const done = new Promise((resolve) => bus.on((m) => { if (m.type === 'done') resolve(m); }));
+  bus.send({ type: 'demo', requestId: 'demo-1', jamo: 'ㄱ', hand: 1, stepMs: 1, gapMs: 1 });
+  assert.equal((await done).requestId, 'demo-1');
 });
 
 test('이전 도전의 결과 타이머는 새 도전이나 취소한 도전을 진행하지 않는다', async () => {
@@ -192,6 +319,56 @@ test('이전 도전의 결과 타이머는 새 도전이나 취소한 도전을 
   assert.equal(advanceCurrentChallenge(state, 'old', advance), false);
   assert.equal(advanceCurrentChallenge(state, 'new', advance), true);
   assert.equal(advances, 2);
+});
+
+test('연결이 끊긴 동안 보낸 손 명령은 재연결 때 재생되지 않는다', async () => {
+  const { wsBus } = await import('./bus.js');
+  const sockets = [], timers = [], events = [];
+  class FakeSocket {
+    constructor() { this.readyState = 0; this.sent = []; sockets.push(this); }
+    send(data) { this.sent.push(JSON.parse(data)); }
+  }
+  const bus = wsBus('ws://example', { WebSocketCtor: FakeSocket, schedule: (fn, ms) => timers.push({ fn, ms }) });
+  bus.on((e) => events.push(e));
+  assert.equal(bus.send({ type: 'demo', jamo: 'ㄱ' }), false);
+  assert.equal(bus.send({ type: 'estop' }), false);
+  sockets[0].readyState = 1;
+  sockets[0].onopen();
+  assert.deepEqual(sockets[0].sent, []);
+  timers.filter((t) => t.ms === 0).forEach((t) => t.fn());
+  assert.equal(events.filter((e) => e.type === 'send_error').length, 2);
+  assert.match(events.find((e) => e.command === 'estop').msg, /전달되지 않았습니다/);
+  assert.equal(bus.send({ type: 'demo', jamo: 'ㄴ' }), true);
+  assert.deepEqual(sockets[0].sent, [{ type: 'demo', jamo: 'ㄴ' }]);
+  sockets[0].readyState = 3;
+  sockets[0].onclose();
+  assert.equal(bus.send({ type: 'praise', hand: 1 }), false);
+  timers.find((t) => t.ms === 2000).fn();
+  sockets[1].readyState = 1;
+  sockets[1].onopen();
+  assert.deepEqual(sockets[1].sent, []);
+  sockets[1].send = () => { throw new Error('closed during send'); };
+  assert.equal(bus.send({ type: 'recognize', requestId: 'req-1' }), false);
+  timers.at(-1).fn();
+  assert.equal(events.at(-1).requestId, 'req-1');
+  assert.equal(events.at(-1).command, 'recognize');
+});
+
+test('구독 전에 열린 WebSocket의 현재 연결 상태를 놓치지 않는다', async () => {
+  const { wsBus } = await import('./bus.js');
+  const sockets = [];
+  class FakeSocket {
+    constructor() { this.readyState = 0; sockets.push(this); }
+    send() {}
+  }
+  const bus = wsBus('ws://example', { WebSocketCtor: FakeSocket, schedule: () => {} });
+  sockets[0].readyState = 1;
+  sockets[0].onopen(); // React 구독 이전에 연결 완료
+  const first = [], second = [];
+  bus.on((event) => first.push(event));
+  bus.on((event) => second.push(event));
+  assert.deepEqual(first, [{ type: 'conn', ok: true }]);
+  assert.deepEqual(second, [{ type: 'conn', ok: true }]);
 });
 
 // 구글 시트 각도표: 주소 → CSV 주소, CSV → 각도표 (코드 안 각도표를 CSV로 바꿨다 되읽어 같은지)

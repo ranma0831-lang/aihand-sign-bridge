@@ -44,5 +44,8 @@ export function roParticle(word) {
   const jong = code >= 0 && code <= 11171 ? code % 28 : 0;
   return jong === 0 || jong === 8 ? '로' : '으로';
 }
-export const resultLine = (ok, target, seen) =>
-  ok ? '정답이에요. 잘했어요!' : seen === target ? `시간이 다 됐어요. ${jamoName(target)} 모양을 조금 더 오래 유지해 보세요.` : !seen ? `손 모양을 알아보지 못했어요. ${jamoName(target)}${objParticle(jamoName(target))} 다시 보여 드릴게요.` : `${jamoName(seen)}${roParticle(jamoName(seen))} 보였어요. ${jamoName(target)}${objParticle(jamoName(target))} 다시 보여 드릴게요.`;
+export const resultLine = (ok, target, seen, note) =>
+  ok ? '정답이에요. 잘했어요!' : note === '건너뜀' ? '이번 글자를 건너뛰었어요.' : seen === target && note === '시간 초과' ? `시간이 다 됐어요. ${jamoName(target)} 모양을 조금 더 오래 유지해 보세요.` : seen === target ? '아직 정답으로 확인하지 못했어요.' : !seen ? `손 모양을 알아보지 못했어요. ${jamoName(target)}${objParticle(jamoName(target))} 다시 보여 드릴게요.` : `${jamoName(seen)}${roParticle(jamoName(seen))} 보였어요. ${jamoName(target)}${objParticle(jamoName(target))} 다시 보여 드릴게요.`;
+
+export const challengeResultLine = (ok, target, seen, note) =>
+  ok ? '정답!' : note === '건너뜀' ? '이번 글자를 건너뛰었어요.' : note === '시간 초과' ? '아쉬워요. 시간이 다 됐어요.' : seen === target ? '아직 정답으로 확인하지 못했어요.' : seen ? `아쉬워요. ${jamoName(seen)}${roParticle(jamoName(seen))} 보였어요.` : '아쉬워요. 손 모양을 알아보지 못했어요.';

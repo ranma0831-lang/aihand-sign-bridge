@@ -1,10 +1,10 @@
 // 시스템 전체 상태: 손 4대, 지금 작업, 기록, 설정, 알림. 화면들은 useSystem()으로 읽는다.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createBus, HANDS } from './bus.js';
-import { toJamo } from './hangul.js';
+import { toJamo, unsupportedInputMessage } from './hangul.js';
 import { HAND_LAYOUT, REST, SHEET_URL, TABLE, TABLE_INFO, assignHands, fetchSheetTable, praiseAngles } from './angleTable.js';
 import * as hw from './hw.js';
-import { newRecognitionRequestId } from './recognition.js';
+import { isCurrentJobCompletion, newRecognitionRequestId } from './recognition.js';
 
 const Ctx = createContext(null);
 export const useSystem = () => useContext(Ctx);
@@ -103,6 +103,7 @@ export function SystemProvider({ children }) {
       case 'resumed': setJob((j) => ({ ...j, status: 'running' })); break;
       case 'done': {
         const j = jobRef.current;
+        if (!isCurrentJobCompletion(j, m)) break;
         setJob({ ...j, i: j.plan.length, status: 'done', ms: m.ms });
         setTimeout(() => setHands(idleHands), 800);
         if (!bus.real) setTimeout(() => j.plan.forEach((p) => p.hand && hw.sendAngles(p.hand, REST, 500).catch(() => {})), 800);
@@ -111,8 +112,14 @@ export function SystemProvider({ children }) {
       }
       case 'stopped':
         setJob((j) => ({ ...j, status: 'stopped' }));
-        setHands(idleHands);
-        if (m.estop) toast('긴급 정지했습니다. 모든 손이 멈췄습니다.', 'error');
+        // The bridge only stops future commands; an already-running servo
+        // motion can still finish. Do not claim a confirmed physical stop.
+        if (!m.estop || !bus.real) setHands(idleHands);
+        if (m.estop) toast('긴급 정지 요청을 받았습니다. 이미 시작한 동작은 끝까지 진행될 수 있습니다.', 'error');
+        break;
+      case 'send_error':
+        toast(m.msg || '명령이 전달되지 않았습니다. 연결을 확인해 주세요.', 'error');
+        if (m.command === 'express') setJob((j) => j.kind === 'express' ? { ...j, status: 'error' } : j);
         break;
       case 'error':
         setHand(m.hand, { state: 'error' });
@@ -142,24 +149,28 @@ export function SystemProvider({ children }) {
     makePlan,
     express(word, { kind = 'express', voice = false, edited = false } = {}) {
       if (!system) { toast('시스템이 정지 상태입니다. 통합 관제에서 시작해 주세요.', 'error'); return false; }
-      const { plan } = makePlan(word);
+      const { plan, skipped } = makePlan(word);
+      const inputError = unsupportedInputMessage(skipped);
+      if (inputError) { toast(inputError, 'error'); return false; }
       if (!plan.length) return false;
       setJob({ kind, word, plan, i: -1, status: 'running', voice, edited });
       bus.send({ type: 'express', word, plan: wire(plan), ...timing });
       return true;
     },
     // 학습 시범: 자모 하나. 손 배정을 돌려준다(null이면 화면 그림)
-    demo(jamo) {
+    demo(jamo, { requestId } = {}) {
       const [step] = assignHands([{ jamo, syllable: jamo }], settings.table);
       const { hand, angles } = step;
-      setJob({ kind: 'demo', word: jamo, plan: [step], i: -1, status: 'running' });
-      bus.send({ type: 'demo', jamo, hand, angles, ...timing });
+      const job = { kind: 'demo', word: jamo, plan: [step], i: -1, status: 'running', requestId };
+      jobRef.current = job;
+      setJob(job);
+      bus.send({ type: 'demo', requestId, jamo, hand, angles, ...timing });
       return hand;
     },
     pause: () => bus.send({ type: 'pause' }),
     resume: () => bus.send({ type: 'resume' }),
     stop: () => bus.send({ type: 'stop' }),
-    estop: () => { bus.send({ type: 'estop' }); setHands(idleHands); },
+    estop: () => { bus.send({ type: 'estop' }); if (!bus.real) setHands(idleHands); },
     test: (hand, jamo) => bus.send({ type: 'test', hand, jamo, angles: anglesOf(settings, jamo) }),
     // mode: 인식 모델이 고를 범위 (ㅏ와 1처럼 비슷한 모양이 섞이지 않게, 이정민 님 predict_in_mode)
     recognize: (jamo) => {

@@ -10,21 +10,40 @@ export function createBus(url) {
   return url ? wsBus(url) : mockBus();
 }
 
-function wsBus(url) {
-  const fns = new Set(), queue = [];
+export function wsBus(url, { WebSocketCtor = WebSocket, schedule = setTimeout } = {}) {
+  const fns = new Set();
   const emit = (m) => fns.forEach((f) => f(m));
   let ws;
   const open = () => {
-    ws = new WebSocket(url);
-    ws.onopen = () => { emit({ type: 'conn', ok: true }); while (queue.length) ws.send(queue.shift()); };
+    ws = new WebSocketCtor(url);
+    ws.onopen = () => { emit({ type: 'conn', ok: true }); };
     ws.onmessage = (e) => { try { emit(JSON.parse(e.data)); } catch { /* 형식이 틀린 메시지는 무시 */ } };
-    ws.onclose = () => { emit({ type: 'conn', ok: false }); setTimeout(open, 2000); };
+    ws.onclose = () => { emit({ type: 'conn', ok: false }); schedule(open, 2000); };
   };
   open();
   return {
     real: true,
-    on(f) { fns.add(f); return () => fns.delete(f); },
-    send(m) { const s = JSON.stringify(m); if (ws.readyState === 1) ws.send(s); else queue.push(s); },
+    on(f) {
+      fns.add(f);
+      // The socket may have opened before React's subscription effect ran.
+      // Deliver the current open state to this subscriber, without replaying
+      // commands or broadcasting a duplicate connection event to others.
+      if (ws.readyState === 1) f({ type: 'conn', ok: true });
+      return () => fns.delete(f);
+    },
+    send(m) {
+      // Never queue robot commands across disconnects: replay could make the
+      // hand move long after the operator intended. Report failure on a later
+      // task so subscribers can register the request id before the event.
+      try {
+        if (ws.readyState === 1) { ws.send(JSON.stringify(m)); return true; }
+      } catch { /* A close can race the readyState check. */ }
+      const msg = m?.type === 'estop'
+        ? '연결이 끊겨 긴급 정지 명령이 전달되지 않았습니다.'
+        : '연결이 끊겨 명령이 전달되지 않았습니다. 연결 후 다시 시도해 주세요.';
+      schedule(() => emit({ type: 'send_error', command: m?.type, requestId: m?.requestId ?? null, msg }), 0);
+      return false;
+    },
   };
 }
 
@@ -34,7 +53,7 @@ export function mockBus() {
   const emit = (m) => setTimeout(() => fns.forEach((f) => f(m)), 0);
   let run = 0, paused = false, greeted = false;
 
-  async function play(plan, { stepMs = 1200, gapMs = 250, popupMs = 3000 }) {
+  async function play(plan, { stepMs = 1200, gapMs = 250, popupMs = 3000, requestId }) {
     const my = ++run; paused = false;
     const t0 = performance.now();
     for (let i = 0; i < plan.length; i++) {
@@ -47,7 +66,7 @@ export function mockBus() {
       emit({ type: 'step', i, jamo, hand, state: 'end' });
       await wait(gapMs);
     }
-    if (my === run) emit({ type: 'done', ms: Math.round(performance.now() - t0) });
+    if (my === run) emit({ type: 'done', requestId, ms: Math.round(performance.now() - t0) });
   }
 
   return {

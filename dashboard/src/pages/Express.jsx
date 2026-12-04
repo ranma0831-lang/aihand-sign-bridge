@@ -6,9 +6,10 @@ import { JamoChips } from '../components/hands.jsx';
 import { useSystem } from '../lib/store.jsx';
 import { jobView } from './Dashboard.jsx';
 import { say, startMessage } from '../lib/speech.js';
+import { unsupportedInputMessage } from '../lib/hangul.js';
 
 // 시연용 예시 단어. 각도표 기준으로 모두 손으로 되는 단어는 진하게, 화면 안내 글자가 섞이면 점선
-const EXAMPLES = ['사랑', '하이', '안녕', '아기', '우유', '나비', '4']; // '이애'는 뜻 있는 단어가 아니라 뺌 (11/27 회의)
+const EXAMPLES = ['학교', '좋아', '사랑', '하이', '안녕', '아기', '우유', '나비', '4']; // '이애'는 뜻 있는 단어가 아니라 뺌 (11/27 회의). 학교·좋아는 손 4대를 다 씀 (11/29 시연 문제 6)
 
 const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
 
@@ -25,6 +26,12 @@ export default function Express() {
   // 단어 표현 시작. 음성 안내가 켜져 있으면 무엇을 보여 줄지, 손으로 못 하는 글자는 어떻게 할지 말해 준다
   function run(w, voice) {
     const { plan, skipped } = makePlan(w);
+    const inputError = unsupportedInputMessage(skipped);
+    if (inputError) {
+      toast(inputError, 'error');
+      if (voice && settings.voice) say(inputError);
+      return;
+    }
     if (!plan.length) {
       toast(voice ? '알아들은 한글이 없어요. 다시 말씀해 주세요.' : '한글 단어를 입력해 주세요.', 'error');
       if (voice && settings.voice) say(startMessage(w, plan, skipped));
@@ -98,7 +105,7 @@ export default function Express() {
             })}
           </div>
           <p className="text-sm text-mute mt-3 min-h-5" role="status">
-            {preview.skipped.length > 0 && !shown && `범위 밖 글자(${preview.skipped.join(' ')})는 건너뜁니다. 숫자는 1~10만 돼요. `}
+            {preview.skipped.length > 0 && !shown && unsupportedInputMessage(preview.skipped)}
             {job.kind === 'express' && job.status === 'done' && `'${job.word}' 표현을 마쳤습니다. ${(job.ms / 1000).toFixed(1)}초 걸렸어요.`}
             {job.kind === 'express' && job.status === 'stopped' && '중지했습니다.'}
           </p>

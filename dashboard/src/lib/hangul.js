@@ -38,3 +38,7 @@ export function toJamo(word) {
   }
   return { seq, skipped };
 }
+
+export function unsupportedInputMessage(skipped) {
+  return skipped.length ? `지원하지 않는 글자나 숫자(${skipped.join(' ')})가 있어 표현할 수 없습니다.` : '';
+}

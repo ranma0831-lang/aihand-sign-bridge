@@ -5,11 +5,11 @@ import { Card, CardTitle, Icon, Pill } from '../components/ui.jsx';
 import { useBusEvent, useSystem } from '../lib/store.jsx';
 import { useCamera } from '../lib/useCamera.js';
 import CameraBox from '../components/CameraBox.jsx';
-import { demoLine, followLine, jamoName, roParticle, say } from '../lib/speech.js';
+import { challengeResultLine, demoLine, followLine, say } from '../lib/speech.js';
 import { rankBoard } from '../lib/stats.js';
 import { LETTERS } from './Learn.jsx';
 import { isScreen } from '../lib/angleTable.js';
-import { advanceCurrentChallenge, isCurrentRecognitionResponse, isRecognitionError, isRecognizedTarget } from '../lib/recognition.js';
+import { advanceCurrentChallenge, demoCompletionStatus, isCurrentRecognitionResponse, isRecognitionError, isRecognizedTarget, newRecognitionRequestId, recognitionTransportFailure } from '../lib/recognition.js';
 
 const COUNT = 5;
 const shuffle = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
@@ -30,8 +30,9 @@ export default function Challenge() {
 
   function show(r, i) {
     const j = r.letters[i];
-    const hand = demo(j);
-    setRun({ ...r, i, phase: 'demo', hand });
+    const demoRequestId = newRecognitionRequestId();
+    const hand = demo(j, { requestId: demoRequestId });
+    setRun({ ...r, i, phase: 'demo', hand, demoRequestId });
     speak(`${i + 1}번째 글자. ${demoLine(j, hand)}`);
   }
 
@@ -62,6 +63,7 @@ export default function Challenge() {
   function retryRecognition() {
     const r = runRef.current;
     if (!r || r.phase !== 'error') return;
+    if (r.errorStage === 'demo') { show(r, r.i); return; }
     const requestId = recognize(r.letters[r.i]);
     setRun({ ...r, phase: 'follow', requestId });
     speak(followLine());
@@ -70,7 +72,18 @@ export default function Challenge() {
   useBusEvent((m) => {
     const r = runRef.current;
     if (!r) return;
+    const failure = recognitionTransportFailure(r.phase, m, r.demoRequestId, r.requestId);
+    if (failure) {
+      setRun({ ...r, phase: 'error', errorStage: failure.errorStage, errorNote: failure.note });
+      return;
+    }
     if (m.type === 'done' && r.phase === 'demo') {
+      const status = demoCompletionStatus(m, r.demoRequestId);
+      if (status === 'unsupported') {
+        setRun({ ...r, phase: 'error', errorStage: 'demo', errorNote: '시범 서버와 화면의 버전이 맞지 않습니다.' });
+        return;
+      }
+      if (status !== 'current') return;
       const requestId = recognize(r.letters[r.i]);
       setRun({ ...r, phase: 'follow', requestId });
       speak(followLine());
@@ -91,7 +104,7 @@ export default function Challenge() {
       const ok = isRecognizedTarget(m, target);
       setRun({ ...r, phase: 'result', seen: m.jamo, note: m.note, results: [...r.results, ok] });
       addLog({ kind: '학습', text: target, ms: m.ms, ok, attempt: 1, prob: m.prob });
-      speak(ok ? '정답!' : m.jamo === target ? '아쉬워요. 시간이 다 됐어요.' : m.jamo ? `아쉬워요. ${jamoName(m.jamo)}${roParticle(jamoName(m.jamo))} 보였어요.` : '아쉬워요. 손 모양을 알아보지 못했어요.');
+      speak(challengeResultLine(ok, target, m.jamo, m.note));
       if (ok && r.hand) praise(r.hand);
       clearAdvance();
       timerRef.current = setTimeout(() => {
@@ -159,7 +172,7 @@ export default function Challenge() {
                       {run.phase === 'error' && '인식에 문제가 생겼어요'}
                       {run.phase === 'result' && (run.results.at(-1) ? '정답!' : `아쉬워요 (${[run.seen ? `${run.seen}로 보임` : '손을 못 찾음', run.note].filter(Boolean).join(', ')})`)}
                     </p>
-                    {run.phase === 'error' && <><p className="text-sm text-white/70 mt-2">{run.errorNote} 카메라를 확인해 주세요.</p><button onClick={retryRecognition} className="btn bg-white text-ink mt-3">다시 시도</button></>}
+                      {run.phase === 'error' && <><p className="text-sm text-white/70 mt-2">{run.errorNote} PC 연결과 카메라를 확인해 주세요.</p><button onClick={retryRecognition} className="btn bg-white text-ink mt-3">다시 시도</button></>}
                   </div>
                 </div>
               )}

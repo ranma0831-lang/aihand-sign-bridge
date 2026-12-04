@@ -45,24 +45,25 @@ npm test && npm run build
 
 ## 이정민 님 중앙 프로그램과 연결 (시연·통합용)
 
-손 제어와 인식은 이정민 님 `control/`(hand_assign, hand_link, one_loop)이 맡고, 대시보드는 화면만 맡습니다. 둘은 [`bridge/dashboard_bridge.py`](../bridge/dashboard_bridge.py)로 이어요. 이정민 님 파일은 고치지 않고 함수만 불러 씁니다.
+손 제어와 인식은 이정민 님 `control/`(hand_assign, hand_link, one_loop)이 맡고, 대시보드는 화면만 맡습니다. 둘은 [`bridge/dashboard_bridge.py`](../bridge/dashboard_bridge.py) (팀 저장소에서는 `control/`)로 이어요. 이정민 님 파일은 고치지 않고 함수만 불러 씁니다.
 
 ```
 대시보드(브라우저) ⇄ WebSocket ⇄ dashboard_bridge.py ⇄ control/ (plan_word · HandLink · CamJudge)
                                                      ⇄ 중계 micro:bit(USB) → 무선 → 손 4대 (1·3·4·5번)
 ```
 
-1. `dashboard_bridge.py`를 `14조_AiHand_프로그램/control/` 폴더에 넣기 (recognition 폴더와 나란히)
-2. recognition/.venv 파이썬에 `pip install websockets pyserial`
+1. `control/dashboard_bridge.py` 사용 (이 저장소에 이미 들어 있음)
+2. `recognition/`에서 Python 3.12 가상환경을 만들고 `pip install -r requirements.txt`를 실행한다. WebSocket과 USB 통신 패키지도 포함된다.
 3. 실행
    - `python dashboard_bridge.py --fake --sim` : 손·웹캠 없이 흐름만
    - `python dashboard_bridge.py --fake` : 가짜 손 + 실제 웹캠 인식
    - `python dashboard_bridge.py` : 실제 중계 micro:bit(자동으로 찾음, 또는 `--port COM5`) + 웹캠
-4. 대시보드를 `https://ranma0831-lang.github.io/aihand-sign-bridge/?ws=ws://localhost:8765` 로 열기 → 사이드바가 `PC 연결됨`
+4. 이 브랜치의 화면을 시험하려면 `dashboard/`에서 `npm install` 후 `npm run dev`를 실행하고, 표시된 로컬 주소에 `?ws=ws://localhost:8765`를 붙여 연다. 사이드바에 `PC 연결됨`이 표시되는지 확인한다. 실제 연결 모드에서는 브리지가 카메라를 쓰고, 그 화면을 대시보드 카메라 칸으로 보내 준다 (`--window`로 켜면 예전처럼 PC의 별도 카메라 창).
 
 - 연결되면 쓰는 손 4대(1·3·4·5번)에 `펼침`을 보내 받음 응답으로 연결 상태를 표시합니다.
 - 표현·학습 시범·테스트·칭찬은 중계 micro:bit로 보내고, 손의 `동작 끝` 응답을 받은 뒤 다음 글자로 넘어가요.
-- 학습·도전의 따라 하기는 PC의 웹캠 창(CamJudge, 글자/숫자 모드)으로 인식하고, 결과만 대시보드로 옵니다. 이때 브라우저는 카메라를 켜지 않아요 (한 카메라를 두 프로그램이 같이 못 씀).
+- 학습·도전의 따라 하기는 PC 파이썬(CamJudge, 글자/숫자 모드)이 웹캠으로 인식하고, 카메라 화면(`frame`)과 결과가 대시보드로 옵니다. 파이썬 카메라 창은 띄우지 않아요(`--window`로 켜면 예전처럼 창). 브라우저는 카메라를 켜지 않아요 (한 카메라를 두 프로그램이 같이 못 씀).
+- 대시보드를 닫고 20초 동안 다시 연결되지 않으면 연결 프로그램이 스스로 끝납니다. `대시보드연결.bat` 창도 같이 닫힙니다(오류일 때만 멈춤).
 - 단어 나누기와 손 고르기는 대시보드와 control이 같은 규칙입니다(30개 단어로 비교 확인): 쌍자음은 기본 자음 + 움직임, ㅘ→ㅗㅏ, 숫자 1~10만, "1,2" 손은 가장 오래 쉰 손.
 
 ## 테스트용 직접 연결 (블루투스)
@@ -92,6 +93,11 @@ npm test && npm run build
 
 메뉴는 사용자용(홈·표현·학습·도전·맞히기·지문자 표·사용법, 휴대폰 아래 탭은 홈·표현·학습·맞히기만)과 관리자용(통합 관제·개별 제어·통계·설정)으로 나뉘고, 메뉴 아래 `관리자 모드` / `사용자 화면으로` 버튼으로 바꿉니다.
 긴급 정지는 모든 화면의 사이드바(휴대폰에서는 위쪽)에 있습니다.
+연결되지 않은 동안의 명령은 대기열에 저장하지 않으며, 재연결 후 자동 재전송하지 않습니다. 전송에 실패하면 화면에 알려 줍니다. 긴급 정지 명령이 전송되지 않으면 손이 멈췄다고 확인할 수 없으며, 서버가 요청을 받아도 이미 시작한 동작은 끝까지 진행될 수 있습니다.
+
+웹캠 인식이나 개별 손 테스트가 진행 중에도 같은 연결에서 정지·일시정지 명령을 받을 수 있습니다. 이미 진행 중인 인식 또는 개별 손 명령과 같은 종류의 추가 요청은 쌓지 않고 오류를 알립니다. 정지 시 아직 서보로 전송되지 않은 이전 명령은 보내지 않지만, 이미 시작된 물리 동작은 강제로 멈추지 못합니다. 정지는 진행 중인 웹캠 판정 자체도 종료하지 않습니다.
+
+`--window`로 켠 경우 웹캠 창에서 `q`를 누르거나 X로 닫으면 대시보드 브리지도 종료됩니다. 다시 사용하려면 브리지를 새로 실행해야 합니다. 별도로 실행된 다른 카메라 프로그램은 종료하지 않습니다.
 
 ## 메시지 형식 (WebSocket, JSON)
 
@@ -99,7 +105,7 @@ npm test && npm run build
 | 메시지 | 언제 |
 |---|---|
 | `{"type":"express","word":"사랑","plan":[{"jamo":"ㅅ","hand":4,"angles":[135,90,90,0,0,90]},…],"stepMs":1200,"gapMs":250}` | 표현 시작. `hand:null`이면 화면 그림으로 대체하는 글자 |
-| `{"type":"demo","jamo":"ㄱ","hand":1,"angles":[…]}` | 학습 시범 |
+| `{"type":"demo","requestId":"...","jamo":"ㄱ","hand":1,"angles":[…]}` | 학습 시범. 화면은 현재 시범의 요청 ID와 일치하는 완료만 처리한다. |
 | `{"type":"recognize","requestId":"...","jamo":"ㄱ","mode":"글자"}` | 사용자 손 인식 시작. 화면은 각 시도에 고유한 `requestId`를 붙이고 서버는 응답에 그대로 돌려준다. `mode`는 `글자`/`숫자` (인식 모델 `predict_in_mode`의 범위, ㅏ와 1처럼 비슷한 모양이 섞이지 않게) |
 | `{"type":"pause"}` / `{"type":"resume"}` / `{"type":"stop"}` | 일시정지 / 재개 / 중지 |
 | `{"type":"estop"}` | 긴급 정지 |
@@ -112,12 +118,14 @@ npm test && npm run build
 |---|---|
 | `{"type":"hand_status","hand":1,"connected":true}` | 손 연결 상태 (접속 직후 쓰는 손 1·3·4·5번 모두 보내 주세요) |
 | `{"type":"step","i":0,"jamo":"ㅅ","hand":1,"state":"start"}` | i번째 자모 동작 시작 (`state:"end"`는 끝) |
-| `{"type":"done","ms":6800}` | 단어(또는 시범) 전체 끝 |
+| `{"type":"done","requestId":"...","ms":6800}` | 단어(또는 시범) 전체 끝. 서버는 요청의 `requestId`를 그대로 돌려준다. 예전 단어 표현 요청의 ID는 생략하거나 null일 수 있다. |
+| `{"type":"send_error","command":"demo","requestId":"...","msg":"..."}` | 지원 범위 밖 입력 등 표현 시작 실패. 서버는 요청 ID와 명령 종류를 그대로 돌려주며 손 동작을 시작하지 않는다. |
 | `{"type":"paused"}` / `{"type":"resumed"}` / `{"type":"stopped","estop":false}` | 상태 변경 확인 |
 | `{"type":"test_result","hand":3,"jamo":"ㄱ","ok":true,"ms":950}` | 테스트 결과 |
 | `{"type":"error","hand":2,"msg":"통신 끊김"}` | 손 오류 (알림 표시) |
 | `{"type":"recog","requestId":"...","jamo":"ㄱ","ok":true,"prob":null,"ms":420}` (숫자 10은 `"10"`) | 인식 AI 결과: 요청 ID, 마지막 인식 글자, 판정 통과 여부, 선택 점수, 반응 시간. 화면은 현재 요청의 ID와 일치하는 응답만 처리한다. `ok` 또는 `requestId`가 없는 이전 서버는 통과로 간주하지 않으므로 서버와 대시보드를 함께 업데이트해야 한다. |
 | `{"type":"recog","requestId":"...","status":"error","jamo":"","ok":false,"prob":null,"ms":null,"note":"..."}` | 인식기 오류 또는 웹캠 창 종료. 학습·도전에서 오답으로 기록하지 않고 카메라 확인 및 재시도를 안내한다. |
+| `{"type":"frame","jpg":"<base64 JPEG>","text":"인식: ㄱ"}` | 중앙 PC 웹캠 화면(이미 거울, 초당 약 12장)과 인식 상태 한 줄. 학습·도전의 카메라 칸에 그대로 보여 준다 (11/29 시연 문제 2: 파이썬 카메라 창 대신). `--window`로 켜면 보내지 않음 |
 
 ## 나중에 할 것
 - 각도표는 이기태 님 11/25 확인본(`각도표_기태확인_1125.xlsx`, 확인됨 41/41, 팀 확정 전)입니다. 바뀌면 `npm run angles`로 다시 반영합니다.

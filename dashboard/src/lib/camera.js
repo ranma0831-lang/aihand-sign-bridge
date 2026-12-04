@@ -15,3 +15,91 @@ export function cameraError(e) {
   }
 }
 
+// getUserMedia can resolve after a screen closes or after another camera is
+// chosen. Keep only the most recent request, and stop every stale stream.
+export function createCameraSession({ mediaDevices, onStream, onError, onDevices, onDevice, onMissingSaved }) {
+  let generation = 0;
+  let current = null;
+  let pending = null;
+
+  function release(stream) {
+    stream?.getTracks().forEach((track) => track.stop());
+  }
+
+  function clearCurrent() {
+    const old = current;
+    current = null;
+    release(old);
+    onStream(null);
+  }
+
+  function stop() {
+    generation += 1;
+    pending = null;
+    clearCurrent();
+  }
+
+  async function acquire(id, ticket) {
+    if (!mediaDevices?.getUserMedia) throw new Error('이 브라우저에서 카메라를 사용할 수 없습니다.');
+    const opened = await mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id } } : true });
+    if (generation !== ticket) { release(opened); return false; }
+    clearCurrent();
+    current = opened;
+    onStream(opened);
+    opened.getVideoTracks()[0]?.addEventListener?.('ended', () => {
+      if (generation !== ticket || current !== opened) return;
+      clearCurrent();
+      onError('카메라 연결이 끊겼습니다. 연결을 확인한 뒤 다시 시도해 주세요.');
+    });
+    return true;
+  }
+
+  function request(id, selectAutomatically) {
+    const ticket = ++generation;
+    clearCurrent();
+    const work = (async () => {
+      try {
+        try {
+          if (!await acquire(id, ticket)) return;
+        } catch (error) {
+          if (generation !== ticket) return;
+          if (!selectAutomatically || !id || !['NotFoundError', 'OverconstrainedError'].includes(error?.name)) throw error;
+          onMissingSaved();
+          if (!await acquire('', ticket)) return;
+          id = '';
+        }
+        if (!selectAutomatically || !mediaDevices.enumerateDevices) return;
+        const devices = (await mediaDevices.enumerateDevices()).filter((device) => device.kind === 'videoinput');
+        if (generation !== ticket) return;
+        onDevices(devices);
+        const best = pickCamera(devices, id);
+        const currentId = current?.getVideoTracks()[0]?.getSettings().deviceId;
+        if (best && best.deviceId !== currentId) {
+          // Release the first device before opening another; some Windows
+          // cameras cannot be opened twice by the same browser.
+          clearCurrent();
+          if (!await acquire(best.deviceId, ticket)) return;
+        }
+        if (generation === ticket && best) onDevice(best.deviceId);
+      } catch (error) {
+        if (generation !== ticket) return;
+        clearCurrent();
+        onError(cameraError(error));
+      }
+    })();
+    pending = { ticket, work };
+    work.finally(() => { if (pending?.ticket === ticket) pending = null; });
+    return work;
+  }
+
+  return {
+    stop,
+    start(id = '') {
+      if (current) return Promise.resolve();
+      if (pending?.ticket === generation) return pending.work;
+      return request(id, true);
+    },
+    choose(id) { return request(id, false); },
+  };
+}
+
