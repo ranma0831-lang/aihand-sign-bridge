@@ -4,6 +4,7 @@ import { PageHead } from '../components/Shell.jsx';
 import { Card, CardTitle, Icon, Pill, Ring, Spark, Stat } from '../components/ui.jsx';
 import { HandCard } from '../components/hands.jsx';
 import { useSystem } from '../lib/store.jsx';
+import { handNo } from '../lib/bus.js';
 import { byDay, rankBoard, summary } from '../lib/stats.js';
 
 const KIND = { express: '지문자 표현', demo: '학습 시범', quiz: '맞히기' };
@@ -50,8 +51,8 @@ export default function Dashboard() {
               <span className="text-7xl font-bold leading-none w-20 text-center">{cur.jamo}</span>
               <div className="min-w-0">
                 <p className="text-white/60 text-sm">{KIND[job.kind]} · '{job.word}'</p>
-                <p className="text-xl font-semibold mt-1">{cur.hand ? `손 ${cur.hand} 동작 중` : '화면 그림으로 표시'}</p>
-                <p className="text-white/60 text-sm mt-1">다음: {next ? `${next.jamo} → 손 ${next.hand}` : '마지막 자모'}</p>
+                <p className="text-xl font-semibold mt-1">{cur.hand ? `손 ${handNo(cur.hand)} 동작 중` : '화면 그림으로 표시'}</p>
+                <p className="text-white/60 text-sm mt-1">다음: {next ? `${next.jamo} → 손 ${handNo(next.hand)}` : '마지막 자모'}</p>
               </div>
             </div>
           ) : (

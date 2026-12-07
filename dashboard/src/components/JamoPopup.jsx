@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useSystem } from '../lib/store.jsx';
 import { jobView } from '../pages/Dashboard.jsx';
 import { Icon } from './ui.jsx';
+import { handNo } from '../lib/bus.js';
 
 const KINDS = ['mp4', 'png'];
 
@@ -28,7 +29,7 @@ export default function JamoPopup() {
         </div>
         <p className="text-2xl font-bold mt-4">'{jamo}'</p>
         <p className="text-white/70 text-sm mt-1 flex items-center justify-center gap-1">
-          <Icon name="info-circle-linear" />{cur.hand == null ? 'AI Hand로 불가능한 동작이라 화면으로 대체합니다' : `${cur.hand}번 손은 손가락 모양만 같고 방향이 달라 화면으로 함께 보여 줍니다`}
+          <Icon name="info-circle-linear" />{cur.hand == null ? 'AI Hand로 불가능한 동작이라 화면으로 대체합니다' : `${handNo(cur.hand)}번 손은 손가락 모양만 같고 방향이 달라 화면으로 함께 보여 줍니다`}
         </p>
         {kind === 1 && <p className="text-white/40 text-xs mt-2">그림: 국립장애인도서관</p>}
       </div>

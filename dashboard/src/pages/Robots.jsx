@@ -6,6 +6,7 @@ import { Card, Icon } from '../components/ui.jsx';
 import { HandCard } from '../components/hands.jsx';
 import { KEYS } from '../lib/angleTable.js';
 import { anglesOf, useSystem } from '../lib/store.jsx';
+import { handNo } from '../lib/bus.js';
 
 export const JOINTS = ['엄지', '검지', '중지', '약지', '새끼', '손목'];
 
@@ -29,7 +30,7 @@ function HandControl({ hand }) {
   const { settings, test, clearError, log } = useSystem();
   const mine = KEYS.filter((j) => settings.table[j]?.hands.includes(hand.id));
   const [jamo, setJamo] = useState(mine[0] || 'ㄱ');
-  const last = log.find((r) => r.kind === '테스트' && r.text.startsWith(`손 ${hand.id} `));
+  const last = log.find((r) => r.kind === '테스트' && r.text.startsWith(`손 ${handNo(hand.id)} `));
   const dark = hand.state === 'error' || hand.state === 'run';
   const sub = dark ? 'text-white/60' : 'text-mute';
   const row = settings.table[jamo];
@@ -68,7 +69,7 @@ function DirectConnect() {
               const on = usb.includes(h.id);
               return (
                 <button key={h.id} onClick={() => (on ? disconnectUsb(h.id) : connectUsb(h.id))} className={`btn !py-2 text-sm ${on ? 'bg-ok/15 text-ok' : 'btn-light'}`}>
-                  <Icon name={on ? 'plug-circle-bold' : 'plug-circle-linear'} />손 {h.id} {on ? `연결됨 · ${usbReply[h.id]?.line || '응답 대기'}` : '연결'}
+                  <Icon name={on ? 'plug-circle-bold' : 'plug-circle-linear'} />손 {handNo(h.id)} {on ? `연결됨 · ${usbReply[h.id]?.line || '응답 대기'}` : '연결'}
                 </button>
               );
             })}

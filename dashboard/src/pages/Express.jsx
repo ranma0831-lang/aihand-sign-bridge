@@ -4,6 +4,7 @@ import { PageHead } from '../components/Shell.jsx';
 import { Card, CardTitle, Icon, Pill } from '../components/ui.jsx';
 import { JamoChips } from '../components/hands.jsx';
 import { useSystem } from '../lib/store.jsx';
+import { handNo } from '../lib/bus.js';
 import { jobView } from './Dashboard.jsx';
 import { say, startMessage } from '../lib/speech.js';
 import { unsupportedInputMessage } from '../lib/hangul.js';
@@ -123,7 +124,7 @@ export default function Express() {
               <span className="text-8xl font-bold leading-none w-24 text-center">{cur.jamo}</span>
               <div>
                 <p className="text-white/60 text-sm">지금 표현 중 · '{cur.syllable}'</p>
-                <p className="text-2xl font-semibold mt-1">{cur.hand ? `손 ${cur.hand} · ${settings.hands[cur.hand - 1].dir}` : '화면 그림으로 표시'}</p>
+                <p className="text-2xl font-semibold mt-1">{cur.hand ? `손 ${handNo(cur.hand)} · ${settings.hands[cur.hand - 1].dir}` : '화면 그림으로 표시'}</p>
                 {job.status === 'paused' && <Pill tone="light" className="mt-3">일시정지</Pill>}
               </div>
             </>
@@ -138,7 +139,7 @@ export default function Express() {
             <div>
               <p className="text-sm text-mute">다음 글자</p>
               <p className="text-5xl font-bold mt-2">{active && next ? next.jamo : '–'}</p>
-              <p className="text-sm text-mute mt-2">{active && next ? next.hand ? `손 ${next.hand}이(가) 준비합니다` : '화면 그림으로 표시합니다' : '마지막 글자이거나 대기 중'}</p>
+              <p className="text-sm text-mute mt-2">{active && next ? next.hand ? `손 ${handNo(next.hand)}이(가) 준비합니다` : '화면 그림으로 표시합니다' : '마지막 글자이거나 대기 중'}</p>
             </div>
           )}
         </Card>

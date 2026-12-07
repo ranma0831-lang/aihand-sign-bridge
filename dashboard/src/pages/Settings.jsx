@@ -5,7 +5,7 @@ import { Card, CardTitle, Icon, Pill } from '../components/ui.jsx';
 import { DIRS, FACES, KEYS, TABLE_INFO, hintPair, sameShapeGroups } from '../lib/angleTable.js';
 import { DOUBLE, VOWEL_SPLIT } from '../lib/hangul.js';
 import { useSystem } from '../lib/store.jsx';
-import { HANDS } from '../lib/bus.js';
+import { HANDS, handNo } from '../lib/bus.js';
 
 // AI Hand로 못 내거나 구분이 안 되는 글자. 각도표(s.table)에서 계산해서 각도표가 바뀌면 같이 바뀐다
 function LimitsCard({ table }) {
@@ -90,11 +90,11 @@ export default function Settings() {
           <div className="grid gap-2">
             {s.hands.map((h) => (
               <div key={h.id} className="flex flex-wrap items-center gap-2">
-                <span className="w-12 font-semibold">손 {h.id}</span>
-                <select aria-label={`손 ${h.id} 방향`} value={h.dir} onChange={(e) => setHandCfg(h.id, { dir: e.target.value })} className="field !py-2 flex-1 min-w-20">
+                <span className="w-12 font-semibold">손 {handNo(h.id)}</span>
+                <select aria-label={`손 ${handNo(h.id)} 방향`} value={h.dir} onChange={(e) => setHandCfg(h.id, { dir: e.target.value })} className="field !py-2 flex-1 min-w-20">
                   {DIRS.map((d) => <option key={d}>{d}</option>)}
                 </select>
-                <select aria-label={`손 ${h.id} 앞면`} value={h.face} onChange={(e) => setHandCfg(h.id, { face: e.target.value })} className="field !py-2 flex-1 min-w-20">
+                <select aria-label={`손 ${handNo(h.id)} 앞면`} value={h.face} onChange={(e) => setHandCfg(h.id, { face: e.target.value })} className="field !py-2 flex-1 min-w-20">
                   {FACES.map((d) => <option key={d}>{d}</option>)}
                 </select>
                 <span className="text-xs text-mute basis-full sm:basis-auto sm:flex-[2] min-w-0 truncate" title={h.role}>{h.role}</span>
@@ -155,7 +155,7 @@ export default function Settings() {
                       <td className="px-3 py-1.5 text-xs whitespace-nowrap">{r.dir}·{r.face}</td>
                       <td className="px-3 py-1.5">
                         <select aria-label={`${k} 맡는 손`} value={handsLabel(r.hands)} onChange={(e) => setRow(k, { hands: e.target.value === 'screen' ? [] : e.target.value.split(',').map(Number) })} className="field !py-1.5 !px-2 !rounded-xl">
-                          {handOptions.map((v) => <option key={v} value={v}>{v.includes(',') ? `손 ${v} 번갈아` : `손 ${v}`}</option>)}
+                          {handOptions.map((v) => <option key={v} value={v}>{`손 ${v.split(',').map((n) => handNo(+n)).join(',')}${v.includes(',') ? ' 번갈아' : ''}`}</option>)}
                           <option value="screen">화면 안내</option>
                         </select>
                       </td>

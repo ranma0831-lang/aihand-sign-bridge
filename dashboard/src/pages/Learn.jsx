@@ -4,6 +4,7 @@ import { PageHead } from '../components/Shell.jsx';
 import { Card, CardTitle, Icon, Pill, Ring } from '../components/ui.jsx';
 import { KEYS, isScreen } from '../lib/angleTable.js';
 import { useBusEvent, useSystem } from '../lib/store.jsx';
+import { handNo } from '../lib/bus.js';
 import { useCamera } from '../lib/useCamera.js';
 import CameraBox from '../components/CameraBox.jsx';
 import { demoLine, followLine, resultLine, say } from '../lib/speech.js';
@@ -133,7 +134,7 @@ export default function Learn() {
           {phase === 'demo' && (
             <div>
               <p className="text-8xl font-bold">{target}</p>
-              <p className="text-mute mt-2">{hand ? `손 ${hand}의 시범을 잘 보세요` : '화면 그림을 보고 손 모양을 익히세요'}</p>
+              <p className="text-mute mt-2">{hand ? `손 ${handNo(hand)}의 시범을 잘 보세요` : '화면 그림을 보고 손 모양을 익히세요'}</p>
             </div>
           )}
           {phase === 'follow' && (

@@ -1,5 +1,6 @@
 // AI Hand 카드와 자모 진행 칩
 import { Icon, StatePill } from './ui.jsx';
+import { handNo } from '../lib/bus.js';
 
 export function HandCard({ hand, cfg, active, next, children }) {
   const dark = active || hand.state === 'error';
@@ -10,7 +11,7 @@ export function HandCard({ hand, cfg, active, next, children }) {
           <Icon name="hand-stars-linear" className="text-lg" />
         </span>
         <div className="mr-auto min-w-0">
-          <p className="font-semibold leading-tight">손 {hand.id}</p>
+          <p className="font-semibold leading-tight">손 {handNo(hand.id)}</p>
           <p className={`text-xs ${dark ? 'text-white/60' : 'text-mute'}`}>{cfg?.dir}{cfg?.face && ` · ${cfg.face}`}</p>
         </div>
         <StatePill state={hand.state} />
@@ -39,7 +40,7 @@ export function JamoChips({ plan, i, done }) {
             ${now ? 'bg-ink text-white border-ink -translate-y-1' : past ? 'border-black/5 bg-white/40 opacity-50' : 'border-black/10 bg-white/70'}
             ${p.hand == null ? 'border-dashed' : ''}`}>
             <span className="text-2xl font-bold">{p.jamo}</span>
-            <span className={`text-[10px] font-semibold ${now ? 'text-white/70' : 'text-mute'}`}>{p.hand == null ? '화면' : `손 ${p.hand}`}</span>
+            <span className={`text-[10px] font-semibold ${now ? 'text-white/70' : 'text-mute'}`}>{p.hand == null ? '화면' : `손 ${handNo(p.hand)}`}</span>
             {p.source && <span className={`text-[10px] ${now ? 'text-white/70' : 'text-mute'}`} title={p.moving ? '실제로는 움직임이 필요한 글자' : '겹모음을 나눈 것'}>{p.source}{p.moving ? '·움직임' : ''}</span>}
           </li>
         );

@@ -4,6 +4,8 @@ import { KEYS } from './angleTable.js';
 
 // 쓰는 손 번호. 11/27 회의: 1·2번 손 통합, 2번은 예비 (control hand_assign.SPARE_HANDS)
 export const HANDS = [1, 3, 4, 5];
+// 화면에 보이는 번호: 실제 손 1·3·4·5 → 1·2·3·4 (손 펌웨어·중앙 PC 번호는 그대로). 예비 손(2번)은 '예비'
+export const handNo = (id) => HANDS.indexOf(id) + 1 || '예비';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function createBus(url) {

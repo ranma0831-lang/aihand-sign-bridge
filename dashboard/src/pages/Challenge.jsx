@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PageHead } from '../components/Shell.jsx';
 import { Card, CardTitle, Icon, Pill } from '../components/ui.jsx';
 import { useBusEvent, useSystem } from '../lib/store.jsx';
+import { handNo } from '../lib/bus.js';
 import { useCamera } from '../lib/useCamera.js';
 import CameraBox from '../components/CameraBox.jsx';
 import { challengeResultLine, demoLine, followLine, say } from '../lib/speech.js';
@@ -167,7 +168,7 @@ export default function Challenge() {
                   <div>
                     <p className="text-white/60 text-sm">{run.i + 1}번째 글자</p>
                     <p className="text-2xl font-semibold mt-1">
-                      {run.phase === 'demo' && (run.hand ? `손 ${run.hand}의 시범을 보세요` : '화면 그림을 보세요')}
+                      {run.phase === 'demo' && (run.hand ? `손 ${handNo(run.hand)}의 시범을 보세요` : '화면 그림을 보세요')}
                       {run.phase === 'follow' && '카메라 앞에서 따라 하세요'}
                       {run.phase === 'error' && '인식에 문제가 생겼어요'}
                       {run.phase === 'result' && (run.results.at(-1) ? '정답!' : `아쉬워요 (${[run.seen ? `${run.seen}로 보임` : '손을 못 찾음', run.note].filter(Boolean).join(', ')})`)}

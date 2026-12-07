@@ -4,6 +4,7 @@ import { toJamo, unsupportedInputMessage } from './hangul.js';
 import { summary, byDay, byLetter } from './stats.js';
 import { assignHands, hintPair, quizChoices, quizCorrect, quizPool, sameShapeGroups, rowsToTable, rowsToHands, TABLE, KEYS } from './angleTable.js';
 import { createCameraSession } from './camera.js';
+import { handNo } from './bus.js';
 
 const j = (w) => toJamo(w).seq.map((x) => x.jamo).join('');
 
@@ -396,4 +397,8 @@ test('맞히기: 손 모양이 같은 짝은 둘 다 정답', () => {
   assert.ok(quizCorrect(TABLE, 'ㄹ', 'ㅌ') && quizCorrect(TABLE, 'ㄴ', '6') && quizCorrect(TABLE, 'ㅂ', '4'));
   assert.ok(!quizCorrect(TABLE, 'ㄷ', 'ㅌ')); // 비슷하지만 같지는 않은 글자는 오답
   for (const g of sameShapeGroups(TABLE, KEYS)) for (const a of g) for (const b of g) assert.ok(quizCorrect(TABLE, a, b), `${a}/${b}`);
+});
+
+test('화면 손 번호: 실제 1·3·4·5 → 1·2·3·4, 예비 2번', () => {
+  assert.deepEqual([1, 3, 4, 5, 2].map(handNo), [1, 2, 3, 4, '예비']);
 });

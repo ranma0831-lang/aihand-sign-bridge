@@ -6,6 +6,7 @@ import { PageHead } from '../components/Shell.jsx';
 import { Card, CardTitle, Icon, Pill } from '../components/ui.jsx';
 import { KEYS, quizChoices, quizCorrect, quizPool } from '../lib/angleTable.js';
 import { useSystem } from '../lib/store.jsx';
+import { handNo } from '../lib/bus.js';
 import { jamoName, say } from '../lib/speech.js';
 import { SignImage } from './Chart.jsx';
 
@@ -68,7 +69,7 @@ export default function Quiz() {
             <>
               <div className="flex items-center gap-2">
                 <Pill tone="run">{q.no}/{ROUND}번 문제</Pill>
-                <span className="text-sm text-mute ml-auto">{q.hand ? `${q.hand}번 손을 보세요` : ''}</span>
+                <span className="text-sm text-mute ml-auto">{q.hand ? `${handNo(q.hand)}번 손을 보세요` : ''}</span>
               </div>
               {/* 실제 손이 연결돼 있지 않으면 손 대신 그림(글자 표시는 가림) */}
               {conn !== 'open' && !q.picked && <HiddenSign k={q.target} />}

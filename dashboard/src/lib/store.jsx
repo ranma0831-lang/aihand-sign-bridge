@@ -1,6 +1,6 @@
 // 시스템 전체 상태: 손 4대, 지금 작업, 기록, 설정, 알림. 화면들은 useSystem()으로 읽는다.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createBus, HANDS } from './bus.js';
+import { createBus, HANDS, handNo } from './bus.js';
 import { toJamo, unsupportedInputMessage } from './hangul.js';
 import { HAND_LAYOUT, REST, SHEET_URL, TABLE, TABLE_INFO, assignHands, fetchSheetTable, praiseAngles } from './angleTable.js';
 import * as hw from './hw.js';
@@ -87,7 +87,7 @@ export function SystemProvider({ children }) {
       case 'conn': setConn(m.ok ? 'open' : 'closed'); break;
       case 'hand_status':
         setHand(m.hand, { connected: m.connected });
-        if (!m.connected) toast(`손 ${m.hand} 연결이 끊겼습니다`, 'error');
+        if (!m.connected) toast(`손 ${handNo(m.hand)} 연결이 끊겼습니다`, 'error');
         break;
       case 'step':
         if (m.hand) setHand(m.hand, { state: m.state === 'start' ? 'run' : 'done', jamo: m.jamo });
@@ -95,7 +95,7 @@ export function SystemProvider({ children }) {
         if (m.hand && m.state === 'start' && !bus.real) {
           const st = settingsRef.current;
           const angles = anglesOf(st, m.jamo);
-          if (angles) hw.sendAngles(m.hand, angles, Math.min(600, st.stepMs * 0.5)).catch(() => toast(`손 ${m.hand} 블루투스 전송 실패`, 'error'));
+          if (angles) hw.sendAngles(m.hand, angles, Math.min(600, st.stepMs * 0.5)).catch(() => toast(`손 ${handNo(m.hand)} 블루투스 전송 실패`, 'error'));
         }
         if (m.i >= 0 && m.state === 'start') setJob((j) => ({ ...j, i: m.i, status: 'running' }));
         break;
@@ -123,13 +123,13 @@ export function SystemProvider({ children }) {
         break;
       case 'error':
         setHand(m.hand, { state: 'error' });
-        toast(`손 ${m.hand} 오류: ${m.msg || '동작 실패'}`, 'error');
-        addLog({ kind: '오류', text: `손 ${m.hand}: ${m.msg || '동작 실패'}`, ms: null, ok: false });
+        toast(`손 ${handNo(m.hand)} 오류: ${m.msg || '동작 실패'}`, 'error');
+        addLog({ kind: '오류', text: `손 ${handNo(m.hand)}: ${m.msg || '동작 실패'}`, ms: null, ok: false });
         break;
       case 'test_result':
         setHand(m.hand, { state: m.ok ? 'done' : 'error', jamo: m.jamo });
-        toast(m.ok ? `손 ${m.hand} 테스트 성공 (${m.ms}ms)` : `손 ${m.hand} 테스트 실패`, m.ok ? 'ok' : 'error');
-        addLog({ kind: '테스트', text: `손 ${m.hand} · ${m.jamo}`, ms: m.ms, ok: m.ok });
+        toast(m.ok ? `손 ${handNo(m.hand)} 테스트 성공 (${m.ms}ms)` : `손 ${handNo(m.hand)} 테스트 실패`, m.ok ? 'ok' : 'error');
+        addLog({ kind: '테스트', text: `손 ${handNo(m.hand)} · ${m.jamo}`, ms: m.ms, ok: m.ok });
         break;
       default: break;
     }
@@ -195,10 +195,10 @@ export function SystemProvider({ children }) {
           onLine: (h, line) => { setUsbReply((r) => ({ ...r, [h]: { line, t: Date.now() } })); if (line.startsWith('ERR')) toast(`손 ${h} 명령 형식 오류: ${line}`, 'error'); },
         });
         setUsb((u) => [...new Set([...u, hand])]);
-        toast(`손 ${hand}을(를) 블루투스로 연결했습니다`, 'ok');
+        toast(`손 ${handNo(hand)}을(를) 블루투스로 연결했습니다`, 'ok');
         hw.sendAngles(hand, REST, 500);
       } catch (e) {
-        if (e?.name !== 'NotFoundError') toast(`손 ${hand} 연결 실패: micro:bit에 ✓가 떠 있는지, 다른 기기(휴대폰 앱 등)와 연결되어 있지 않은지 확인하세요 (${e?.message || e})`, 'error');
+        if (e?.name !== 'NotFoundError') toast(`손 ${handNo(hand)} 연결 실패: micro:bit에 ✓가 떠 있는지, 다른 기기(휴대폰 앱 등)와 연결되어 있지 않은지 확인하세요 (${e?.message || e})`, 'error');
       }
     },
     async disconnectUsb(hand) { await hw.disconnectHand(hand); setUsb((u) => u.filter((x) => x !== hand)); },
